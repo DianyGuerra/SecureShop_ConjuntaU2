@@ -12,7 +12,7 @@ El [Compose de SecureShop](compose.yaml) publica los tres servicios en `127.0.0.
 | --- | --- | --- | --- |
 | Usuarios | `127.0.0.1:3001` · HTTPS | [https://users:3001/docs](https://users:3001/docs) | `USERS_HTTPS_PORT` |
 | Productos | `127.0.0.1:8000` · HTTPS | [https://products:8000/docs](https://products:8000/docs) | `PRODUCTS_HTTPS_PORT` |
-| Órdenes | `127.0.0.1:8001` · HTTP local | [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs) | `ORDERS_HTTP_PORT` |
+| Órdenes | `127.0.0.1:8001` · HTTPS local | [https://127.0.0.1:8001/docs](https://127.0.0.1:8001/docs) | `ORDERS_HTTP_PORT` |
 
 1. Abre Docker Desktop. Desde la raíz del proyecto, prepara el `.env` y los certificados internos según el [arranque de Órdenes](order-service/README.md#arranque-unificado-desde-la-raíz-de-secureshop).
 2. Para consultar el entorno que ya corre, usa `$compose = @('compose')` y `docker @compose ps`. Para ejecutar todo el plan, incluidas las pruebas que cambian roles y stock, arranca un entorno de demostración con volúmenes nuevos. Usa una terminal dedicada para conservar los valores de esa demo y ejecutar las consultas de PostgreSQL.
@@ -48,7 +48,7 @@ El [Compose de SecureShop](compose.yaml) publica los tres servicios en `127.0.0.
    }
    ```
 
-4. Abre los Swagger de la tabla. Si levantaste la demo en paralelo con los puertos alternativos, usa [Usuarios](https://users:13001/docs), [Productos](https://products:18080/docs) y [Órdenes](http://127.0.0.1:18081/docs) para esa instancia. Usa **Try it out → Execute**. En **Authorize** pega el `accessToken` sin escribir `Bearer`. Cada Swagger mantiene su propia autorización. Los enlaces HTTPS deben abrir sin alertas de certificado. Si el navegador ya estaba abierto, reinícialo tras configurar la confianza.
+4. Abre los Swagger de la tabla. Si levantaste la demo en paralelo con los puertos alternativos, usa [Usuarios](https://users:13001/docs), [Productos](https://products:18080/docs) y [Órdenes](https://127.0.0.1:18081/docs) para esa instancia. Usa **Try it out → Execute**. En **Authorize** pega el `accessToken` sin escribir `Bearer`. Cada Swagger mantiene su propia autorización. Los enlaces HTTPS deben abrir sin alertas de certificado. Si el navegador ya estaba abierto, reinícialo tras configurar la confianza.
 
 ## Usuarios y claves de demostración
 
@@ -255,7 +255,7 @@ npm test -- src/auth/authentication-tracker.spec.ts
 
 ```powershell
 $env:VERIFY_DISPOSABLE_STACK = '1'
-$env:ORDERS_TEST_URL = 'http://127.0.0.1:8001' # Usa 18081 si elegiste los puertos alternativos.
+$env:ORDERS_TEST_URL = 'https://127.0.0.1:8001' # Usa 18081 si elegiste los puertos alternativos.
 python order-service/tests/verify_live.py
 ```
 

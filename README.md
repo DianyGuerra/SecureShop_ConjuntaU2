@@ -37,7 +37,7 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-La opción de ejecución de PowerShell solo se aplica a ese proceso. El generador se ejecuta una vez en una copia nueva; rechaza sobrescribir una carpeta `.tls` existente.
+La opción de ejecución de PowerShell solo se aplica a ese proceso. El generador crea la CA y certificados separados para Usuarios, Productos, Órdenes y Traefik. Si ya tienes una CA local, sigue los [pasos de actualización de certificados](api-gateway/README.md#actualizar-los-certificados).
 
 ### Linux · Terminal
 

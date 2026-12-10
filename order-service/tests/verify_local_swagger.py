@@ -32,7 +32,7 @@ def verify_service(name, origin, schema_path, protected_path, *, tls=None):
 
 def main():
     root = Path(__file__).resolve().parents[2]
-    tls = ssl.create_default_context(cafile=root / ".tls" / "ca.crt")
+    tls = ssl.create_default_context(cafile=os.getenv("GATEWAY_CA_FILE", root / ".tls" / "ca.crt"))
     origin = os.getenv("GATEWAY_TEST_URL", f"https://127.0.0.1:{os.getenv('GATEWAY_PORT', '8088')}")
     verify_service("Usuarios", origin, "/docs-json", "/api/v1/auth/me", tls=tls)
     verify_service("Productos", origin, "/docs/products/openapi.json", "/api/v1/products/", tls=tls)

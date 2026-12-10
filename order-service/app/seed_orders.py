@@ -1,6 +1,7 @@
 """Create two reproducible demo orders through the running Orders API."""
 
 import json
+import ssl
 from os import environ
 from uuid import UUID
 
@@ -134,12 +135,13 @@ def main():
         raise SystemExit("Usa una contraseña distinta para el comprador de demostración.")
 
     try:
+        tls = ssl.create_default_context(cafile=environ.get("UPSTREAM_CA_FILE", "/run/secrets/internal_ca"))
         with httpx.Client(
-            base_url="http://127.0.0.1:8001/api/v1/", timeout=10,
+            base_url="https://127.0.0.1:8001/api/v1/", timeout=10, verify=tls,
             trust_env=False, follow_redirects=False,
         ) as client:
             print(json.dumps(seed_demo_orders(client, password), indent=2))
-    except (RuntimeError, httpx.HTTPError) as error:
+    except (OSError, RuntimeError, httpx.HTTPError) as error:
         raise SystemExit(f"No se pudo ejecutar la seed de Órdenes: {error}") from None
 
 

@@ -23,13 +23,29 @@ Las demás rutas, incluidas `/internal/orders/...`, devuelven `404`. Los código
 2. Ejecutar `docker compose up -d --build --wait` desde la raíz.
 3. Confiar en `.tls/ca.crt` en el navegador y abrir `https://127.0.0.1:8088/docs/`.
 
-El certificado de Usuarios incluye localhost y 127.0.0.1 y se reutiliza para la entrada local. Traefik verifica CA y nombre al conectar por HTTPS con Usuarios y Productos. Las llamadas entre microservicios conservan sus destinos directos. El salto del gateway a Órdenes sigue siendo HTTP dentro de Docker.
+Traefik presenta su propio certificado, válido para `localhost` y `127.0.0.1`. Al reenviar por HTTPS, verifica la CA interna y el nombre de cada destino (`users`, `products` y `orders`). La clave privada de cada API se monta en su propio contenedor. Las llamadas entre microservicios conservan sus destinos directos por HTTPS.
 
 Solo el gateway publica un puerto. `GATEWAY_PORT` cambia el puerto del host. `GATEWAY_IP` (predeterminado `172.30.98.10`) identifica el único proxy de confianza para Express y Uvicorn. Debe pertenecer a `GATEWAY_SUBNET` (predeterminado `172.30.98.0/24`); si esa red coincide con una VPN o red local, cambiar ambos valores antes de arrancar. No usar `*` como proxy de confianza. Traefik no confía en encabezados reenviados por clientes externos y elimina encabezados de identidad internos recibidos por las rutas públicas.
 
 Si ya había contenedores con la red anterior, detenerlos con `docker compose down` antes de recrearla; se conservan los volúmenes. No usar `--volumes` sobre datos que se quieran conservar.
 
 Para utilizar las URLs independientes del plan manual anterior, habilitar `compose.direct.yaml` explícitamente. Esto publica las APIs adicionalmente en loopback para diagnóstico; el arranque predeterminado pasa por el gateway.
+
+## Actualizar los certificados
+
+Si ya tienes `.tls/ca.crt` y conservas la clave privada de esa CA, emite los pares pendientes de Órdenes y Traefik con la misma CA. El generador conserva los certificados de Usuarios y Productos.
+
+```powershell
+./order-service/New-ComposeTls.ps1 -CaKeyFile 'C:/ruta/privada/ca.key'
+```
+
+```sh
+sh order-service/New-ComposeTls.sh .tls /ruta/privada/ca.key
+```
+
+Si perdiste la clave de firma, prepara una CA nueva y los cuatro pares en un directorio aparte con `-OutputDirectory` (PowerShell) o el primer argumento (Linux). Para conservar la nueva clave de firma, indica además una ruta nueva y privada fuera del repositorio con `-CaKeyFile` o el segundo argumento. OpenSSL pedirá una contraseña para protegerla.
+
+Respalda `.tls`, detén las cuatro APIs y sustituye el juego de certificados completo. Importa el nuevo `ca.crt` en el almacén de confianza del usuario. Aplica los certificados y cambios de configuración con `docker compose up -d --build --force-recreate --no-deps --wait users products orders gateway` sobre el Compose ya inicializado. Las bases y sus volúmenes quedan disponibles durante la actualización.
 
 ## Verificación
 
@@ -49,4 +65,4 @@ $env:VERIFY_DISPOSABLE_STACK = '1'
 python order-service/tests/verify_live.py
 ```
 
-`GATEWAY_TEST_URL` permite cambiar el destino de la prueba Swagger; `ORDERS_TEST_URL` cambia el del flujo. Ambos usan por defecto HTTPS en `GATEWAY_PORT` (8088). La CA se lee de `.tls/ca.crt`. El ping interno de Traefik comprueba el proceso; las comprobaciones de salud y el flujo verifican sus dependencias. Los logs omiten encabezados, cuerpos y parámetros de URL.
+`GATEWAY_TEST_URL` permite cambiar el destino de la prueba Swagger; `ORDERS_TEST_URL` cambia el del flujo. Ambos usan por defecto HTTPS en `GATEWAY_PORT` (8088). La CA se lee de `.tls/ca.crt`; para Swagger se puede indicar otro archivo con `GATEWAY_CA_FILE`. El ping interno de Traefik comprueba el proceso; las comprobaciones de salud y el flujo verifican sus dependencias. Los logs omiten encabezados, cuerpos y parámetros de URL.
