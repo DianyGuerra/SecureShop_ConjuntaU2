@@ -3,10 +3,12 @@ from uuid import UUID
 
 import httpx
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.clients import product_service
 from app.core.config import Settings
+from app.core.order_ids import order_id_for_key
 from app.core.time import utc_now
 from app.crud import customer, order as store
 from app.models.order import Order
@@ -39,11 +41,25 @@ def build_items(payload: OrderInput, quotes: list[ProductQuote]) -> list[OrderIt
     return items
 
 
+def idempotent_order(db: Session, order_id: UUID, buyer_id: UUID, requested: dict[UUID, int]) -> Order | None:
+    existing = store.get_order(db, order_id, buyer_id)
+    if existing is not None and {line.product_id: line.quantity for line in existing.items} != requested:
+        raise HTTPException(409, "La clave de idempotencia ya se usó con otras líneas")
+    return existing
+
+
 def create_order(
     db: Session, products: httpx.Client, config: Settings, actor: Identity, payload: OrderInput,
+    idempotency_key: UUID | None = None,
 ) -> Order:
-    if len({line.productId for line in payload.items}) != len(payload.items):
+    requested = {line.productId: line.quantity for line in payload.items}
+    if len(requested) != len(payload.items):
         raise HTTPException(422, "Cada producto debe aparecer una sola vez")
+    order_id = order_id_for_key(actor.userId, idempotency_key) if idempotency_key else None
+    if order_id is not None:
+        existing = idempotent_order(db, order_id, actor.userId, requested)
+        if existing is not None:
+            return existing
     profile = customer.get_customer(db, actor.userId)
     if profile is None:
         raise HTTPException(409, "Registra tu perfil de facturación")
@@ -56,8 +72,18 @@ def create_order(
         currency=config.currency, total=sum((line.subtotal for line in items), Decimal(0)),
         items=items,
     )
+    if order_id is not None:
+        order.id = order_id
     db.add(order)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        if order_id is not None:
+            existing = idempotent_order(db, order_id, actor.userId, requested)
+            if existing is not None:
+                return existing
+        raise
     store.add_event(db, order, actor.userId, "CREATED")
     db.commit()
     return order

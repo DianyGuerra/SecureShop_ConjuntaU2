@@ -64,6 +64,8 @@ Las operaciones de la tabla usan el Bearer de Usuarios. La identidad proviene de
 
 `401` indica una sesión ausente o inválida, `403` un rol insuficiente, `409` un conflicto de estado, perfil o stock, `422` una entrada inválida y `503` una dependencia temporalmente indisponible. Un producto inexistente o inactivo también produce `409`. Si la aprobación queda `APPROVING` tras un fallo de comunicación, repite la aprobación para recuperar el resultado sin descontar stock dos veces.
 
+Al crear una orden puedes enviar el encabezado opcional `Idempotency-Key` con un UUID. El mismo comprador y la misma clave con las mismas líneas reciben `201` y el mismo ID de orden, con su estado actual. Cambiar productos o cantidades conservando la clave devuelve `409`. La clave se aplica por comprador.
+
 El límite de recepción devuelve `408` si el cuerpo no se completa a tiempo, `413` si excede 16 KiB y `429` si se agota el límite de tasa o de recepciones concurrentes. Los valores iniciales son 5 segundos y 32 cuerpos concurrentes por proceso.
 
 Productos expone dos operaciones internas protegidas por un secreto exclusivo de los servicios. `POST /internal/orders/quote` valida los artículos y devuelve los precios. `PUT /internal/orders/{id}/allocation` descuenta todas las líneas en una transacción e identifica el descuento por UUID de orden. Repetir el mismo UUID y las mismas líneas devuelve el resultado de la primera operación.
@@ -75,6 +77,20 @@ Productos expone dos operaciones internas protegidas por un secreto exclusivo de
   ]
 }
 ```
+
+## Seed de Órdenes para la demo
+
+Primero ejecuta `docker compose up -d --build --wait` en la raíz para que Usuarios cargue sus roles y cuentas de arranque y Productos prepare un catálogo con stock (`ENABLE_PRODUCT_SEED=true`). Después ejecuta la seed en el contenedor de Órdenes, usando un entorno de demostración:
+
+```powershell
+$env:BOOTSTRAP_ADMIN_PASSWORD = Read-Host 'Contraseña de shop-admin del .env' -MaskInput
+$env:ORDERS_SEED_BUYER_PASSWORD = Read-Host 'Contraseña para el comprador de demo (mínimo 12 caracteres)' -MaskInput
+docker compose exec -T -e SEED_DEMO_ORDERS=1 -e BOOTSTRAP_ADMIN_PASSWORD -e ORDERS_SEED_BUYER_PASSWORD orders python -m app.seed_orders
+```
+
+La seed crea o reutiliza al comprador `secure-shop-demo-orders`, verifica su rol, completa su perfil y consulta un producto activo con stock. Hace dos altas por la API y muestra sus UUID bajo las etiquetas `aprobar` y `rechazar`. Ambas órdenes empiezan en `PENDING`. Desde Swagger, inicia sesión como `shop-recaudador` y usa el UUID correspondiente en cada decisión.
+
+Si repites el comando con la misma contraseña del comprador, devuelve los mismos UUID. Si ya decidiste una orden, muestra su estado actual y conserva la decisión. Si una ejecución se interrumpe antes de completar el par, al repetirla solo se crea la orden pendiente de sembrar. La seed se ejecuta de forma explícita y la aprobación sigue siendo el paso que descuenta stock.
 
 ## Verificación
 

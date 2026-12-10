@@ -26,6 +26,18 @@ Compose de prueba y volúmenes independientes.
 
 Los pasos y scripts están en [Órdenes de SecureShop](order-service/README.md#verificación).
 
+## Seed de Órdenes para la demostración
+
+El 10 de diciembre de 2026 se ejecutó la [seed de Órdenes](order-service/README.md#seed-de-órdenes-para-la-demo) en Docker Compose con usuarios, productos y volúmenes de prueba. Se consultó el conteo de órdenes en PostgreSQL y el stock del catálogo antes y después.
+
+| Operación | Resultado observado |
+| --- | --- |
+| Primera ejecución | El conteo pasó de 0 a 2. Se crearon dos UUID distintos con estado `PENDING`. |
+| Segunda ejecución | El conteo permaneció en 2, se devolvieron los mismos UUID y el stock no cambió. |
+| Decisión y tercera ejecución | El recaudador aprobó una orden y rechazó la otra. La seed devolvió los mismos UUID con estados `APPROVED` y `REJECTED`. El conteo permaneció en 2 y el stock solo bajó una unidad por la aprobación. |
+
+La [prueba automatizada de creación](order-service/tests/test_orders.py) también verifica que el mismo comprador recupere la orden al repetir la clave y reciba `409` si intenta reutilizarla con líneas distintas. Solo se conserva un evento `CREATED` para esa orden.
+
 ## Integridad y reversión en PostgreSQL
 
 El 10 de diciembre de 2026 se ejecutaron **13 pruebas** en PostgreSQL 16.15 con el rol de aplicación `order_runtime`. El entorno se construyó con Docker Compose, inicializó el esquema mediante `orders-init` y usó un volumen desechable. La [salida de la ejecución](evidencias/postgres-integridad.txt) contiene los SQLSTATE observados y la comprobación del estado final.
