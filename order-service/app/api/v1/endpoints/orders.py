@@ -1,6 +1,7 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
 
 from app.api.deps import Config, DB, Limit, Offset, Products
 from app.schemas.order import EventRead, OrderInput, OrderRead, Reject, ReviewerOrderRead
@@ -11,9 +12,18 @@ from app.services import order_service
 router = APIRouter(prefix="/orders")
 
 
-@router.post("", status_code=201, response_model=OrderRead)
-def create_order(payload: OrderInput, products: Products, config: Config, actor: CustomerActor, db: DB):
-    return order_service.create_order(db, products, config, actor, payload)
+@router.post(
+    "", status_code=201, response_model=OrderRead,
+    responses={409: {"description": "Conflicto de perfil, stock o clave de idempotencia"}},
+)
+def create_order(
+    payload: OrderInput, products: Products, config: Config, actor: CustomerActor, db: DB,
+    idempotency_key: Annotated[
+        UUID | None,
+        Header(description="UUID opcional. Repetir la clave y las líneas devuelve la orden del mismo comprador."),
+    ] = None,
+):
+    return order_service.create_order(db, products, config, actor, payload, idempotency_key)
 
 
 @router.get("", response_model=list[OrderRead | ReviewerOrderRead])

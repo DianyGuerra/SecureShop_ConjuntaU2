@@ -119,6 +119,24 @@ class OrdersTest(TestCase):
             self.assertEqual(client.get(f"{path}/events", headers=buyer).status_code, 200)
             self.assertEqual(client.post(f"{path}/approve", headers=reviewer).json(), approved.json())
 
+    def test_create_replays_same_idempotency_key_and_rejects_changed_lines(self):
+        with self.client() as client:
+            headers = {**self.headers("buyer"), "Idempotency-Key": str(uuid4())}
+            profile = {"name": "Cliente prueba", "address": "Quito"}
+            self.assertEqual(client.put("/api/v1/customers/me", headers=headers, json=profile).status_code, 200)
+            payload = {"items": [{"productId": self.product, "quantity": 2}]}
+            first = client.post("/api/v1/orders", headers=headers, json=payload)
+            replay = client.post("/api/v1/orders", headers=headers, json=payload)
+            self.assertEqual(first.status_code, 201)
+            self.assertEqual(replay.status_code, 201)
+            self.assertEqual(first.json()["id"], replay.json()["id"])
+
+            changed = {"items": [{"productId": self.product, "quantity": 1}]}
+            self.assertEqual(client.post("/api/v1/orders", headers=headers, json=changed).status_code, 409)
+            self.assertEqual(len(client.get("/api/v1/orders", headers=headers).json()), 1)
+            events = client.get(f"/api/v1/orders/{first.json()['id']}/events", headers=headers).json()
+            self.assertEqual([event["action"] for event in events], ["CREATED"])
+
     def test_root_opens_swagger_and_api_contract_is_available(self):
         with self.client() as client:
             root = client.get("/", follow_redirects=False)

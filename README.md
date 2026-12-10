@@ -91,7 +91,8 @@ Cada máquina genera su propio `.env` y `.tls`: están excluidos de Git. Las ins
 - [Plan de pruebas de seguridad](PLAN_PRUEBAS_SEGURIDAD.md) con la secuencia manual, cuerpos de ejemplo, estados esperados y consultas de evidencia.
 - [Matriz STRIDE](STRIDE_ORDER_SERVICE.md) y [resultados registrados](RESULTADOS_VERIFICACION.md).
 - `python order-service/tests/verify_local_swagger.py` comprueba la documentación de las tres APIs y el requisito de JWT en sus rutas protegidas.
-- En un Compose desechable, [verify_live.py](order-service/tests/verify_live.py) carga cuentas y órdenes de ejemplo mediante las APIs y verifica alta, roles, autorización, inventario, auditoría y revocación. Sigue las variables y los pasos del [README de Órdenes](order-service/README.md).
+- La [seed de Órdenes](order-service/README.md#seed-de-órdenes-para-la-demo) prepara al comprador de prueba y dos órdenes pendientes por la API después de que estén listos Usuarios y Productos. Las mismas dos órdenes se recuperan en cada ejecución.
+- En un Compose desechable, [verify_live.py](order-service/tests/verify_live.py) verifica alta, roles, autorización, inventario, auditoría y revocación.
 - Pruebas locales de desarrollo: `python -m unittest discover -s tests -p test_orders.py` en `order-service`, `python -m pytest tests -q` en `product-service` y `npm test` en `ms-users-nestjs`.
 
 ## Estado de la entrega
