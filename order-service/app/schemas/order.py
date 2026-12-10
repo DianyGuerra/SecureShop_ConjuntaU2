@@ -62,4 +62,5 @@ class EventRead(BaseModel):
     action: str
     previous_status: str | None
     status: str
+    request_id: str | None = None
     created_at: datetime

@@ -7,6 +7,13 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.init_db import init_db
+from app.middleware.request_id import request_id
+
+
+def forward_request_id(request: httpx.Request) -> None:
+    correlation_id = request_id.get()
+    if correlation_id is not None:
+        request.headers["X-Request-Id"] = correlation_id
 
 
 @asynccontextmanager
@@ -24,6 +31,7 @@ async def service_lifespan(
         "follow_redirects": False,
         "limits": httpx.Limits(max_connections=12),
         "verify": create_default_context(cafile=str(config.upstream_ca_file) if config.upstream_ca_file else None),
+        "event_hooks": {"request": [forward_request_id]},
     }
     try:
         if engine.dialect.name == "sqlite":

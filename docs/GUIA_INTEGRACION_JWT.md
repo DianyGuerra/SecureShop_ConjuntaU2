@@ -1,6 +1,6 @@
 # Integración JWT de SecureShop
 
-Esta guía describe la integración vigente con Traefik y HTTPS. El [README raíz](README.md#arranque-reproducible) contiene los requisitos y el procedimiento completo para Windows y Linux. No requiere rutas personales ni ejecutar las APIs fuera de Docker.
+Esta guía describe la integración vigente con Traefik y HTTPS. El [README raíz](../README.md#arranque-reproducible) contiene los requisitos y el procedimiento completo para Windows y Linux. No requiere rutas personales ni ejecutar las APIs fuera de Docker.
 
 ## Arranque desde cero
 
@@ -10,11 +10,11 @@ Esta guía describe la integración vigente con Traefik y HTTPS. El [README raí
 4. Ejecuta `docker compose up -d --build --wait`.
 5. Abre [Swagger](https://127.0.0.1:8088/docs/) y confía únicamente en el certificado público `.tls/ca.crt`.
 
-El Compose raíz inicia las tres APIs, sus tres bases y Traefik. `users-init` prepara cuentas y roles; `orders-init` prepara el esquema y el rol limitado de Órdenes; Productos carga el catálogo de ejemplo. La seed de Órdenes se ejecuta después, explícitamente, como indica su [guía](order-service/README.md#seed-de-órdenes-para-la-demo).
+El Compose raíz inicia las tres APIs, sus tres bases y Traefik. `users-init` prepara cuentas y roles; `orders-init` prepara el esquema y el rol limitado de Órdenes; Productos carga el catálogo de ejemplo. La seed de Órdenes se ejecuta después, explícitamente, como indica su [guía](../order-service/README.md#seed-de-órdenes-para-la-demo).
 
 ## Arranque con bases existentes
 
-Conserva el `.env` asociado a los volúmenes y sus contraseñas. Si vienes de los certificados antiguos, completa o rota el juego TLS antes de arrancar. [Actualización de certificados](README.md#actualizar-una-instalación-existente).
+Conserva el `.env` asociado a los volúmenes y sus contraseñas. Si vienes de los certificados antiguos, completa o rota el juego TLS antes de arrancar. [Actualización de certificados](../README.md#actualizar-una-instalación-existente).
 
 ```sh
 docker compose up -d --build --wait
@@ -74,7 +74,7 @@ Las cuentas del Compose actual son `shop-admin` y `shop-recaudador`; sus claves 
 
 ## Pruebas automatizadas
 
-La [suite STRIDE](PRUEBAS_STRIDE.md) se ejecuta sin bases ni credenciales:
+La [suite STRIDE](../PRUEBAS_STRIDE.md) se ejecuta sin bases ni credenciales:
 
 ```sh
 docker compose -f compose.stride.yaml up --build --abort-on-container-failure
@@ -82,4 +82,4 @@ docker compose -f compose.stride.yaml up --build --abort-on-container-failure
 
 Con Python 3.12 y el Compose integrado disponible, `python order-service/tests/verify_local_swagger.py` comprueba Swagger, salud y JWT sin modificar datos. El flujo `verify_live.py` crea cuentas, órdenes y movimientos de inventario: úsalo solo en una instancia desechable y con las variables del [plan](PLAN_PRUEBAS_SEGURIDAD.md#flujo-automatizado-alternativo).
 
-Para ejecutar pruebas locales de desarrollo consulta los README de [Usuarios](ms-users-nestjs/README.md) y [Productos](product-service/README.md). Sus suites con persistencia/transporte sustituidos no acreditan conectividad real. El [informe de resultados](RESULTADOS_VERIFICACION.md) contiene únicamente la verificación actual.
+Para ejecutar pruebas locales de desarrollo consulta los README de [Usuarios](../ms-users-nestjs/README.md) y [Productos](../product-service/README.md). Sus suites con persistencia/transporte sustituidos no acreditan conectividad real. El [informe de resultados](../RESULTADOS_VERIFICACION.md) contiene únicamente la verificación actual.

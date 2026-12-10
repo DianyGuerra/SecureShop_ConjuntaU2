@@ -19,7 +19,7 @@ El arranque unificado ahora publica [el gateway Traefik](../api-gateway/README.m
 
 ## Arranque unificado desde la raíz de SecureShop
 
-1. Abre Docker Desktop. Si ya tienes un `.env`, conserva sus valores y agrega `ORDERS_IDENTITY_KEY` y `ORDERS_DB_RUNTIME_PASSWORD` si faltan. En una copia nueva, usa [`.env.compose.example`](../.env.compose.example) y completa las variables vacías. Usa valores aleatorios y distintos. Puedes generar cada valor con `openssl rand -hex 32`. Conserva `ORDERS_DB_PASSWORD` para el propietario del esquema, especialmente si reutilizas un volumen de Órdenes.
+1. Abre Docker Desktop. Si ya tienes un `.env`, conserva sus valores y completa las variables que falten según [`.env.example`](../.env.example). En una copia nueva, usa esa plantilla y completa las variables vacías. Usa valores aleatorios y distintos. Puedes generar cada valor con `openssl rand -hex 32`. Conserva `ORDERS_DB_PASSWORD` para el propietario del esquema, especialmente si reutilizas un volumen de Órdenes.
 2. Desde PowerShell con OpenSSL en el PATH, ejecuta `./order-service/New-ComposeTls.ps1`. Genera certificados para `users`, `products`, `orders` y `gateway`, con alias para `localhost` y `127.0.0.1`. Los archivos se guardan en `.tls/`, excluido de Git. Si ya tienes certificados, sigue los [pasos de actualización](../api-gateway/README.md#actualizar-los-certificados).
 3. Ejecuta `docker compose up -d --build --wait` desde la raíz. El trabajo `orders-init` prepara PostgreSQL con la cuenta de migración y configura el rol limitado `order_runtime` antes de iniciar Órdenes. También funciona sobre volúmenes del Compose anterior con sus tablas y datos existentes.
 4. Abre [el Swagger unificado](https://127.0.0.1:8088/docs/) y selecciona **Órdenes**. Desde allí puedes ejecutar el flujo completo descrito a continuación.
@@ -114,8 +114,15 @@ Si repites el comando con la misma contraseña del comprador, devuelve los mismo
 
 La auditoría actual relaciona eventos y asignaciones mediante el UUID de la orden. La generación y propagación de `X-Request-Id` en Órdenes y su persistencia como `request_id` en los eventos siguen pendientes; el código actual no incluye ese campo ni su migración.
 
-La matriz [STRIDE](../STRIDE_ORDER_SERVICE.md) relaciona cada control con su CWE y con la evidencia esperada. La [prueba en vivo](tests/verify_live.py) usa las tres APIs y crea cuentas, órdenes y movimientos de inventario. Ejecútala solo contra un Compose de demostración desechable. Establece `VERIFY_DISPOSABLE_STACK=1`, `BOOTSTRAP_ADMIN_PASSWORD` y `BOOTSTRAP_REVIEWER_PASSWORD` en la terminal y ejecuta `python order-service/tests/verify_live.py`. Usa `ORDERS_TEST_URL` si elegiste otro puerto.
+La matriz [STRIDE](../STRIDE_ORDER_SERVICE.md) relaciona cada control con su CWE y con la evidencia esperada. La [prueba en vivo](tests/verify_live.py) usa las tres APIs y crea cuentas, órdenes y movimientos de inventario. Ejecútala solo contra un Compose de demostración desechable. Establece `VERIFY_DISPOSABLE_STACK=1`, `BOOTSTRAP_ADMIN_PASSWORD` y `BOOTSTRAP_REVIEWER_PASSWORD` en la terminal y ejecuta `python order-service/tests/verify_live.py`. Usa `ORDERS_TEST_URL` si elegiste otro puerto. Para comparar el conteo de órdenes directamente en PostgreSQL ante un producto inexistente, ejecuta el script en el contenedor de Órdenes con `VERIFY_DB_STATE=1`; evita escrituras concurrentes durante esa comprobación.
 
-Con las dependencias instaladas, puedes correr las pruebas aisladas con `python -m unittest discover -s tests -p test_orders.py` desde `order-service`. La [prueba de concurrencia de inventario](tests/verify_inventory.py) se ejecuta dentro de Productos con `VERIFY_DISPOSABLE_STACK=1` y utiliza su catálogo de prueba.
+Con las dependencias instaladas, puedes correr las pruebas aisladas con `python -m unittest discover -s tests -p test_orders.py` desde `order-service`. La [prueba de concurrencia de inventario](tests/verify_inventory.py) se ejecuta dentro de Productos y valida el certificado de `https://products:8000` con la CA interna. Desde la raíz, en la terminal PowerShell del entorno desechable del [plan de pruebas](../docs/PLAN_PRUEBAS_SEGURIDAD.md), ejecuta:
+
+```powershell
+Get-Content -Raw order-service/tests/verify_inventory.py |
+    docker @compose exec -T -e VERIFY_DISPOSABLE_STACK=1 products python -
+```
+
+La prueba descuenta dos unidades del catálogo desechable.
 
 Desde la raíz, `python order-service/tests/verify_local_swagger.py` comprueba los Swagger y que sus rutas protegidas sigan exigiendo un JWT. La prueba carga la CA local de `.tls/ca.crt` y acepta puertos alternativos mediante las variables de entorno del Compose.

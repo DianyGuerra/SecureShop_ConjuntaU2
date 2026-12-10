@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.core.errors import validation_error
 from app.core.lifespan import service_lifespan
 from app.db.session import build_engine
+from app.middleware.request_id import RequestIdMiddleware
 from app.middleware.request_limits import RequestLimits
 
 
@@ -37,6 +38,7 @@ def create_app(
         RequestLimits, limit=config.request_limit, body_timeout=config.request_body_timeout,
         body_concurrency=config.request_body_concurrency,
     )
+    app.add_middleware(RequestIdMiddleware)
     app.add_exception_handler(RequestValidationError, validation_error)
     app.include_router(api_router)
 

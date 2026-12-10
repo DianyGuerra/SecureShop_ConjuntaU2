@@ -1,0 +1,24 @@
+name: Pruebas de seguridad
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  stride:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ejecutar los 18 casos STRIDE
+        run: docker compose -f compose.stride.yaml up --build --abort-on-container-failure
+      - name: Ejecutar regresiones de Órdenes
+        run: docker compose -f compose.stride.yaml run --rm orders-tests python -m unittest discover -s tests -p test_orders.py
+      - name: Mostrar resultados ante errores
+        if: failure()
+        run: docker compose -f compose.stride.yaml logs --no-color
+      - name: Retirar contenedores de pruebas
+        if: always()
+        run: docker compose -f compose.stride.yaml down
