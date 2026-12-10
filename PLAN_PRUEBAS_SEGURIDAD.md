@@ -194,6 +194,8 @@ SELECT has_table_privilege('order_runtime', 'order_events', 'SELECT') AS puede_l
 
 La última fila de permisos debe dar `t | t | f`. La clave foránea de `orders.user_id` apunta a `customers.user_id` en la BD de Órdenes. La relación con Usuarios y la existencia de `order_items.product_id` en Productos se validan mediante APIs entre servicios. Para la demo, cruza el mismo UUID en las consultas A y C, y cruza `product_id` de C con `products.id` de B.
 
+Para demostrar el rechazo directo de restricciones y la reversión de la escritura completa, ejecuta la [suite de integridad en un PostgreSQL desechable](RESULTADOS_VERIFICACION.md#integridad-y-reversión-en-postgresql). El caso `PG-13` verifica desde otra conexión que el fallo deja cero registros de la transacción.
+
 ### Evidencia de consultas parametrizadas
 
 | Identificador | Qué mostrar en el código |

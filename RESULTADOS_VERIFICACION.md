@@ -26,6 +26,42 @@ Compose de prueba y volúmenes independientes.
 
 Los pasos y scripts están en [Órdenes de SecureShop](order-service/README.md#verificación).
 
+## Integridad y reversión en PostgreSQL
+
+El 10 de diciembre de 2026 se ejecutaron **13 pruebas** en PostgreSQL 16.15 con el rol de aplicación `order_runtime`. El entorno se construyó con Docker Compose, inicializó el esquema mediante `orders-init` y usó un volumen desechable. La [salida de la ejecución](evidencias/postgres-integridad.txt) contiene los SQLSTATE observados y la comprobación del estado final.
+
+| Casos | Control | Resultado observado |
+| --- | --- | --- |
+| PG-01 | Escritura válida de cliente, orden, ítem y evento | Cada fila se pudo consultar dentro de la transacción de prueba. |
+| PG-02 a PG-06 | `CHECK` de cantidad, precio, subtotal, total y estado | PostgreSQL devolvió `23514` y conservó el estado anterior tras cada rechazo. |
+| PG-07 | Cantidad obligatoria con `NOT NULL` | PostgreSQL devolvió `23502`. |
+| PG-08 y PG-11 | Producto único por orden y clave primaria de la orden | PostgreSQL devolvió `23505`. |
+| PG-09 y PG-10 | Claves foráneas de ítem a orden y de orden a cliente | PostgreSQL devolvió `23503`. |
+| PG-12 | Permisos de auditoría | PostgreSQL devolvió `42501` al intentar modificar un evento con `order_runtime`. El evento se conservó. |
+| PG-13 | Reversión de una transacción de escritura | Un segundo ítem inválido provocó `23514` después de cuatro escrituras válidas. Una conexión independiente confirmó cero filas para el cliente, la orden, los ítems y los eventos de esa transacción. |
+
+El [script de verificación](order-service/tests/verify_postgres_integrity.py) ejecuta SQL parametrizado directamente contra PostgreSQL. Los rechazos individuales usan puntos de guardado y comprueban que el estado siga intacto. PG-13 provoca el fallo en la transacción completa, sin punto de guardado interno. Esta evidencia cubre las restricciones y la reversión de PostgreSQL. Las validaciones HTTP se comprueban por separado mediante el plan de demostración.
+
+### Repetir en un volumen de prueba
+
+Desde la raíz, abre una terminal de PowerShell para la prueba y usa un `.env` compatible con [el ejemplo](.env.compose.example). Los nombres nuevos aíslan los volúmenes del entorno de demostración existente. La prueba conecta a la BD dentro de la red de Compose.
+
+```powershell
+$pgProject = "secureshop-pgcheck-" + (Get-Date -Format yyyyMMddHHmmss)
+$env:USERS_VOLUME = "$pgProject-users"
+$env:PRODUCTS_VOLUME = "$pgProject-products"
+$env:ORDERS_VOLUME = "$pgProject-orders"
+$pg = @('compose', '-p', $pgProject)
+
+docker @pg build orders-init orders
+docker @pg up -d --wait orders-db
+docker @pg run --rm --no-deps -T orders-init
+Get-Content -Raw order-service/tests/verify_postgres_integrity.py |
+    docker @pg run --rm --no-deps -T -e VERIFY_DISPOSABLE_STACK=1 orders python -
+```
+
+La salida debe incluir `13 pruebas PostgreSQL pasaron`. Para retirar solo este entorno desechable después de la comprobación, usa `docker @pg down --volumes` en la misma terminal con esos nombres de volumen.
+
 ## Ubicación y arranque
 
 Los proyectos ahora están bajo `SecureShop`, en `ms-users-nestjs` y

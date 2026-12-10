@@ -28,6 +28,6 @@ Desde PowerShell, con Docker Desktop y OpenSSL disponibles:
 
 ## Estado de la entrega
 
-La matriz actual documenta seis amenazas. La evaluación solicita al menos 18, tres por categoría. El Compose actual publica las API directamente en la interfaz local. El diagrama de la evaluación muestra un API gateway. La evidencia de una restricción aplicada directamente en PostgreSQL y de reversión ante un fallo debe comprobarse antes de presentar la entrega completa.
+La matriz documenta 18 amenazas, tres por cada categoría STRIDE, en los tres microservicios. La [suite de integridad](RESULTADOS_VERIFICACION.md#integridad-y-reversión-en-postgresql) ejecutó 13 verificaciones directas en PostgreSQL, incluida una reversión observada desde una conexión independiente. La [salida de PostgreSQL](evidencias/postgres-integridad.txt) acompaña el código de prueba. El Compose actual publica las APIs directamente en la interfaz local. El diagrama de la evaluación muestra un API gateway.
 
 Los valores de ejemplo se mantienen en `.env.example`. Los archivos `.env`, las claves TLS y los volúmenes locales se generan en cada entorno.

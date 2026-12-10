@@ -1,0 +1,15 @@
+PostgreSQL 16.15 | rol order_runtime
+PG-01 PASS | escritura válida | cliente=1 orden=1 ítem=1 evento=1
+PG-02 PASS | CHECK cantidad | SQLSTATE 23514 | estado anterior preservado
+PG-03 PASS | CHECK precio unitario | SQLSTATE 23514 | estado anterior preservado
+PG-04 PASS | CHECK subtotal | SQLSTATE 23514 | estado anterior preservado
+PG-05 PASS | CHECK total | SQLSTATE 23514 | estado anterior preservado
+PG-06 PASS | CHECK estado | SQLSTATE 23514 | estado anterior preservado
+PG-07 PASS | NOT NULL cantidad | SQLSTATE 23502 | estado anterior preservado
+PG-08 PASS | UNIQUE producto por orden | SQLSTATE 23505 | estado anterior preservado
+PG-09 PASS | FK ítem a orden | SQLSTATE 23503 | estado anterior preservado
+PG-10 PASS | FK orden a cliente | SQLSTATE 23503 | estado anterior preservado
+PG-11 PASS | PK orden | SQLSTATE 23505 | estado anterior preservado
+PG-12 PASS | auditoría de solo inserción | SQLSTATE 42501 | estado anterior preservado
+PG-13 PASS | reversión completa | SQLSTATE 23514 | cliente=0 orden=0 ítems=0 eventos=0
+13 pruebas PostgreSQL pasaron. Ninguna fila sintética quedó persistida.
