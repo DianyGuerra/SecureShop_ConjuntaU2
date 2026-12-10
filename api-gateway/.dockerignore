@@ -1,0 +1,4 @@
+*
+!Dockerfile
+!traefik.yml
+!routes.yml

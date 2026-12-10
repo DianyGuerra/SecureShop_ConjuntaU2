@@ -1,0 +1,30 @@
+entryPoints:
+  websecure:
+    address: ":8088"
+    http:
+      tls: {}
+    transport:
+      respondingTimeouts:
+        readTimeout: 10s
+        writeTimeout: 30s
+        idleTimeout: 60s
+  health:
+    address: ":8089"
+providers:
+  file:
+    filename: /etc/traefik/routes.yml
+    watch: false
+ping:
+  entryPoint: health
+accessLog:
+  format: json
+  fields:
+    defaultMode: drop
+    names:
+      StartUTC: keep
+      Duration: keep
+      DownstreamStatus: keep
+      RouterName: keep
+      RequestMethod: keep
+    headers:
+      defaultMode: drop

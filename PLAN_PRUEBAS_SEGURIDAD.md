@@ -1,5 +1,7 @@
 # Plan de pruebas de seguridad de SecureShop
 
+Con el Compose actual, usa [Swagger del gateway](https://127.0.0.1:8088/docs/) y su selector de APIs para toda la secuencia. Las rutas `/api/v1/...` se conservan. Las URLs por puerto de la preparación original requieren el override `compose.direct.yaml`; consulta [la guía del gateway](api-gateway/README.md). Para `verify_live.py`, usa `ORDERS_TEST_URL=https://127.0.0.1:8088` o elimina el valor antiguo para aceptar el predeterminado.
+
 La demostración sigue una compra desde el alta del cliente hasta la decisión del recaudador. Usa Swagger como interfaz de prueba de las tres APIs. Las consultas de PostgreSQL corroboran qué datos se guardaron y las comprobaciones de terminal cubren controles que Swagger no puede mostrar por sí solo. El plan cubre la interfaz Swagger del proyecto, las validaciones en las APIs y la persistencia.
 
 ## Preparar los tres Swagger

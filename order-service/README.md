@@ -1,5 +1,7 @@
 # Órdenes de SecureShop
 
+El arranque unificado ahora publica [el gateway Traefik](../api-gateway/README.md) en `https://127.0.0.1:8088/docs/`. Sus rutas `/api/v1/...` conservan el contrato de Órdenes. Las URLs directas de esta guía requieren `docker compose -f compose.yaml -f compose.direct.yaml up -d --build --wait`. Los scripts de verificación usan el gateway HTTPS por defecto.
+
 Órdenes registra un comprobante comercial con datos de la empresa y del cliente, líneas, precios históricos y total. Usuarios es la fuente de identidad y Productos es la fuente del catálogo y del inventario. La demostración se realiza mediante la API de FastAPI y su documentación Swagger.
 
 ## Estructura del servicio

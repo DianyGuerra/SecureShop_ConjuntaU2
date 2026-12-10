@@ -1,0 +1,9 @@
+# Acceso directo opcional para diagnóstico y para el plan manual anterior.
+# docker compose -f compose.yaml -f compose.direct.yaml up -d --build --wait
+services:
+  users:
+    ports: ['127.0.0.1:${USERS_HTTPS_PORT:-3001}:3001']
+  products:
+    ports: ['127.0.0.1:${PRODUCTS_HTTPS_PORT:-8000}:8000']
+  orders:
+    ports: ['127.0.0.1:${ORDERS_HTTP_PORT:-8001}:8001']

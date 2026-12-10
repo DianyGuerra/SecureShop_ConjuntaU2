@@ -12,7 +12,7 @@ El análisis cubre Usuarios, Productos y Órdenes, las tres bases PostgreSQL del
 | Entre microservicios | Órdenes y Productos consultan a Usuarios para comprobar identidad y roles. Órdenes consulta y asigna stock mediante las rutas internas de Productos. Estos enlaces usan HTTPS con verificación de certificados. Los reenvíos de IP para cuotas se autentican con claves distintas por servicio. |
 | Microservicio → PostgreSQL | Cada servicio tiene su propia base. Órdenes usa una cuenta limitada de ejecución y un trabajo separado para preparar su esquema. Las referencias a Usuarios y Productos se verifican por sus APIs. Las claves foráneas locales relacionan perfil, orden, líneas y eventos. |
 
-Compose publica las APIs en `127.0.0.1` y mantiene las bases sin puertos publicados en el host. Usuarios y Productos aceptan HTTPS. Órdenes acepta HTTP en su puerto local y usa HTTPS para las llamadas entre servicios. La auditoría enlaza las decisiones y las asignaciones mediante el UUID de la orden. [Configuración de Compose](compose.yaml)
+Compose publica únicamente Traefik en `127.0.0.1:8088` con HTTPS; las APIs y bases no publican puertos por defecto. El gateway verifica los certificados de Usuarios y Productos y usa HTTP hacia Órdenes dentro de Docker. Los servicios solo confían en la IP configurada del gateway para los encabezados de proxy. Las llamadas de Órdenes a Usuarios y Productos conservan HTTPS. La auditoría enlaza las decisiones y asignaciones mediante el UUID de orden. [Configuración de Compose](compose.yaml) · [Contrato del gateway](api-gateway/README.md)
 
 ## Evaluación del riesgo
 

@@ -1,0 +1,128 @@
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /run/secrets/users_tls_cert
+        keyFile: /run/secrets/users_tls_key
+  options:
+    default:
+      minVersion: VersionTLS12
+http:
+  routers:
+    users:
+      entryPoints: [websecure]
+      rule: Path(`/api/v1/health`) || PathRegexp(`^/api/v1/(auth|users|roles|user-roles)(/|$)`)
+      middlewares: [api-protection]
+      service: users
+    products:
+      entryPoints: [websecure]
+      rule: PathRegexp(`^/api/v1/(products|categories|product-categories)(/|$)`)
+      middlewares: [api-protection]
+      service: products
+    orders:
+      entryPoints: [websecure]
+      rule: PathRegexp(`^/api/v1/(orders|customers|catalog|session|admin)(/|$)`) || Path(`/health`)
+      middlewares: [api-protection]
+      service: orders
+    swagger:
+      entryPoints: [websecure]
+      rule: Path(`/docs`) || PathPrefix(`/docs/`) || Path(`/docs-json`)
+      middlewares: [security-headers]
+      service: users
+    products-openapi:
+      entryPoints: [websecure]
+      rule: Path(`/docs/products/openapi.json`)
+      priority: 100
+      middlewares: [security-headers, products-openapi-path]
+      service: products
+    orders-openapi:
+      entryPoints: [websecure]
+      rule: Path(`/docs/orders/openapi.json`) || Path(`/openapi.json`)
+      priority: 100
+      middlewares: [security-headers, orders-openapi-path]
+      service: orders
+    products-health:
+      entryPoints: [websecure]
+      rule: Path(`/api/v1/health/products`)
+      middlewares: [api-protection, products-health-path]
+      service: products
+    home:
+      entryPoints: [websecure]
+      rule: Path(`/`)
+      middlewares: [swagger-redirect]
+      service: users
+  middlewares:
+    api-protection:
+      chain:
+        middlewares: [security-headers, strip-internal-headers, api-rate-limit, api-body-limit]
+    strip-internal-headers:
+      headers:
+        customRequestHeaders:
+          X-Orders-Identity-Key: ""
+          X-Orders-Client-IP: ""
+          X-Products-Identity-Key: ""
+          X-Products-Client-IP: ""
+          X-Order-Service-Key: ""
+    api-rate-limit:
+      rateLimit:
+        average: 30
+        period: 1s
+        burst: 60
+    api-body-limit:
+      buffering:
+        maxRequestBodyBytes: 16384
+        memRequestBodyBytes: 16384
+    security-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: no-referrer
+        customResponseHeaders:
+          Cache-Control: no-store
+          X-Powered-By: ""
+    swagger-redirect:
+      redirectRegex:
+        regex: "^(https?://[^/]+)/$"
+        replacement: "${1}/docs/"
+    products-openapi-path:
+      replacePath:
+        path: /openapi.json
+    orders-openapi-path:
+      replacePath:
+        path: /openapi.json
+    products-health-path:
+      replacePath:
+        path: /health
+  serversTransports:
+    users-tls:
+      serverName: users
+      rootCAs: [/run/secrets/internal_ca]
+      forwardingTimeouts:
+        dialTimeout: 3s
+        responseHeaderTimeout: 20s
+    products-tls:
+      serverName: products
+      rootCAs: [/run/secrets/internal_ca]
+      forwardingTimeouts:
+        dialTimeout: 3s
+        responseHeaderTimeout: 20s
+    orders-http:
+      forwardingTimeouts:
+        dialTimeout: 3s
+        responseHeaderTimeout: 20s
+  services:
+    users:
+      loadBalancer:
+        serversTransport: users-tls
+        servers:
+          - url: https://users:3001
+    products:
+      loadBalancer:
+        serversTransport: products-tls
+        servers:
+          - url: https://products:8000
+    orders:
+      loadBalancer:
+        serversTransport: orders-http
+        servers:
+          - url: http://orders:8001

@@ -101,7 +101,19 @@ async function bootstrap() {
       .build();
 
     const document = SwaggerModule.createDocument(app, swaggerConfig);
-    SwaggerModule.setup('docs', app, document);
+    const aggregate = config.get<string>('SWAGGER_AGGREGATE') === 'true';
+    SwaggerModule.setup('docs', app, document, {
+      explorer: aggregate,
+      swaggerOptions: aggregate ? {
+        spec: null,
+        urls: [
+          { name: 'Usuarios', url: '/docs-json' },
+          { name: 'Productos', url: '/docs/products/openapi.json' },
+          { name: 'Órdenes', url: '/docs/orders/openapi.json' },
+        ],
+        'urls.primaryName': 'Usuarios',
+      } : {},
+    });
   }
 
   app.enableShutdownHooks();

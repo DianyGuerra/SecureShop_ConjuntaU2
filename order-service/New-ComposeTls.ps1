@@ -34,6 +34,8 @@ try {
             'basicConstraints=critical,CA:FALSE'
             'keyUsage=critical,digitalSignature,keyEncipherment'
             'extendedKeyUsage=serverAuth'
+            'subjectKeyIdentifier=hash'
+            'authorityKeyIdentifier=keyid,issuer'
         ) | Set-Content -LiteralPath $ext -Encoding ascii
         Invoke-OpenSsl req -new -newkey rsa:2048 -noenc -subj "/CN=$service" -keyout $key -out $csr
         Invoke-OpenSsl x509 -req -in $csr -CA $ca -CAkey $caKey -sha256 -days 365 -extfile $ext -out $cert

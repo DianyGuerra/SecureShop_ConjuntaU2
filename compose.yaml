@@ -68,8 +68,9 @@ services:
       ORDERS_IDENTITY_KEY: ${ORDERS_IDENTITY_KEY:?Configura ORDERS_IDENTITY_KEY}
       PRODUCTS_IDENTITY_KEY: ${PRODUCTS_IDENTITY_KEY:?Configura PRODUCTS_IDENTITY_KEY}
       SWAGGER_ENABLED: "${USERS_SWAGGER_ENABLED:-true}"
+      SWAGGER_AGGREGATE: "true"
+      TRUST_PROXY: ${GATEWAY_IP:-172.30.98.10}
     secrets: [internal_ca, users_tls_cert, users_tls_key]
-    ports: ['127.0.0.1:${USERS_HTTPS_PORT:-3001}:3001']
     depends_on:
       users-init:
         condition: service_completed_successfully
@@ -81,9 +82,8 @@ services:
 
   products:
     build: ./product-service
-    command: [python, -m, uvicorn, "app.main:app", --host, "0.0.0.0", --port, "8000", --no-proxy-headers, --ssl-certfile, /run/secrets/products_tls_cert, --ssl-keyfile, /run/secrets/products_tls_key]
+    command: [python, -m, uvicorn, "app.main:app", --host, "0.0.0.0", --port, "8000", --proxy-headers, --forwarded-allow-ips, "${GATEWAY_IP:-172.30.98.10}", --ssl-certfile, /run/secrets/products_tls_cert, --ssl-keyfile, /run/secrets/products_tls_key]
     secrets: [internal_ca, products_tls_cert, products_tls_key]
-    ports: ['127.0.0.1:${PRODUCTS_HTTPS_PORT:-8000}:8000']
     environment:
       DB_HOST: products-db
       DB_PORT: "5432"
@@ -121,6 +121,7 @@ services:
 
   orders:
     build: ./order-service
+    command: [python, -m, uvicorn, "app.main:create_app", --factory, --host, "0.0.0.0", --port, "8001", --proxy-headers, --forwarded-allow-ips, "${GATEWAY_IP:-172.30.98.10}"]
     secrets: [internal_ca]
     environment:
       DB_HOST: orders-db
@@ -136,7 +137,6 @@ services:
       COMPANY_NAME: ${COMPANY_NAME:-SecureShop Demo}
       COMPANY_TAX_ID: ${COMPANY_TAX_ID:-DEMO-001}
       COMPANY_ADDRESS: ${COMPANY_ADDRESS:-Quito, Ecuador}
-    ports: ['127.0.0.1:${ORDERS_HTTP_PORT:-8001}:8001']
     depends_on:
       orders-init:
         condition: service_completed_successfully
@@ -147,6 +147,32 @@ services:
       interval: 5s
       timeout: 3s
       retries: 15
+
+  gateway:
+    build: ./api-gateway
+    ports: ['127.0.0.1:${GATEWAY_PORT:-8088}:8088']
+    secrets: [internal_ca, users_tls_cert, users_tls_key]
+    networks:
+      default:
+        ipv4_address: ${GATEWAY_IP:-172.30.98.10}
+    depends_on:
+      users:
+        condition: service_healthy
+      products:
+        condition: service_healthy
+      orders:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, traefik, healthcheck, --ping]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${GATEWAY_SUBNET:-172.30.98.0/24}
 
 secrets:
   internal_ca:

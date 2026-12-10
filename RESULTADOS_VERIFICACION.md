@@ -1,5 +1,9 @@
 # Resultados de implementación y verificación
 
+## Adaptación del gateway Traefik
+
+El 10 de diciembre de 2026 se construyó y levantó un Compose aislado con Traefik v3.6 y las tres APIs. Pasaron los esquemas y el selector Swagger, la exigencia de JWT, el bloqueo de rutas internas, las comprobaciones de salud, la redirección y el rechazo de cuerpos grandes. El flujo en vivo también pasó por el gateway: alta, roles, validaciones, privacidad, aprobación, rechazo, stock y revocación. [Evidencia y límites de la ejecución](evidencias/gateway-traefik.txt) · [Configuración y repetición](api-gateway/README.md).
+
 Verificación inicial cerrada el 12 de noviembre de 2026. La integración con
 Órdenes se verificó el 10 de diciembre de 2026.
 

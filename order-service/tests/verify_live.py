@@ -2,13 +2,16 @@
 
 import json
 import os
+import ssl
+from pathlib import Path
 from decimal import Decimal
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
 
-BASE = os.getenv("ORDERS_TEST_URL", "http://127.0.0.1:8001")
+BASE = os.getenv("ORDERS_TEST_URL", f"https://127.0.0.1:{os.getenv('GATEWAY_PORT', '8088')}")
+TLS = ssl.create_default_context(cafile=Path(__file__).resolve().parents[2] / ".tls" / "ca.crt")
 prefix = uuid4().hex[:9]
 
 
@@ -22,7 +25,7 @@ def call(method, path, status, token=None, payload=None):
     request = Request(BASE + ("/api/v1" if path != "/health" else "") + path,
                       method=method, data=data, headers=headers)
     try:
-        response = urlopen(request, timeout=12)
+        response = urlopen(request, timeout=12, context=TLS)
     except HTTPError as error:
         response = error
     with response:
@@ -53,9 +56,9 @@ def main():
     if os.getenv("VERIFY_DISPOSABLE_STACK") != "1":
         raise SystemExit("Usa VERIFY_DISPOSABLE_STACK=1 solo con una base de demostración desechable.")
     call("GET", "/health", 200)
-    with urlopen(f"{BASE}/docs", timeout=10) as docs:
+    with urlopen(f"{BASE}/docs", timeout=10, context=TLS) as docs:
         assert docs.status == 200 and b"Swagger UI" in docs.read()
-    with urlopen(f"{BASE}/openapi.json", timeout=10) as schema:
+    with urlopen(f"{BASE}/openapi.json", timeout=10, context=TLS) as schema:
         paths = json.load(schema)["paths"]
         assert "post" in paths["/api/v1/session"]
         assert "post" in paths["/api/v1/admin/users"]
