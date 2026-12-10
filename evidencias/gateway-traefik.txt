@@ -1,5 +1,6 @@
 Verificación de Traefik 
 
+
 Entorno: Compose secureshop-gwcheck, volúmenes separados, puerto host 18088.
 Imágenes de APIs Python 3.12. Gateway construido con Traefik v3.6.
 docker compose -p secureshop-gwcheck up -d --build --wait: salida 0.

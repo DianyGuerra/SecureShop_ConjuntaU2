@@ -1,5 +1,9 @@
 # Resultados de implementación y verificación
 
+## Pruebas unitarias de las 18 amenazas STRIDE
+
+El 10 de diciembre de 2026 pasaron 18 pruebas unitarias identificadas por amenaza: 11 en Órdenes, 3 en Productos y 4 en Usuarios. Se ejecutaron con `compose.stride.yaml`, sin APIs, certificados ni bases reales. También pasaron los tipos TypeScript de Usuarios y las 19 pruebas de la suite completa de Órdenes. [Cobertura y límites](PRUEBAS_STRIDE.md) · [Salida registrada](evidencias/stride-unitarias.txt). Las comprobaciones unitarias de configuración TLS, política de permisos y reintentos no sustituyen las verificaciones de integración existentes.
+
 ## Adaptación del gateway Traefik
 
 El 10 de diciembre de 2026 se construyó y levantó un Compose aislado con Traefik v3.6 y las tres APIs. Pasaron los esquemas y el selector Swagger, la exigencia de JWT, el bloqueo de rutas internas, las comprobaciones de salud, la redirección y el rechazo de cuerpos grandes. El flujo en vivo también pasó por el gateway: alta, roles, validaciones, privacidad, aprobación, rechazo, stock y revocación. [Evidencia y límites de la ejecución](evidencias/gateway-traefik.txt) · [Configuración y repetición](api-gateway/README.md).

@@ -5,9 +5,9 @@ SecureShop integra Usuarios, Productos y Órdenes. Órdenes registra un comproba
 ## Integrantes
 
 - Diany Guerra ([DianyGuerra](https://github.com/DianyGuerra)).
-- Paul Sebastián Moreno Navarrete ([PaulMoreno21](https://github.com/PaulMoreno21)).
+- Paul Sebastián Moreno Navarrete ([PaulMoreno21](https://github.com/PaulMoreno21)),
+Aportes: creación e integración del API gateway con Traefik, desarrollo de las pruebas unitarias y contribución en la matriz STRIDE.
 
-La descripción de los aportes individuales queda pendiente de confirmación por el equipo.
 
 ## Arranque reproducible
 
@@ -88,6 +88,8 @@ Cada máquina genera su propio `.env` y `.tls`: están excluidos de Git. Las ins
 
 ## Demostración y verificaciones
 
+- [Suite unitaria de los 18 casos STRIDE](PRUEBAS_STRIDE.md): `docker compose -f compose.stride.yaml up --build --abort-on-container-failure`. Funciona sin levantar las APIs ni cargar datos.
+
 - [Plan de pruebas de seguridad](PLAN_PRUEBAS_SEGURIDAD.md) con la secuencia manual, cuerpos de ejemplo, estados esperados y consultas de evidencia.
 - [Matriz STRIDE](STRIDE_ORDER_SERVICE.md) y [resultados registrados](RESULTADOS_VERIFICACION.md).
 - `python order-service/tests/verify_local_swagger.py` comprueba la documentación de las tres APIs y el requisito de JWT en sus rutas protegidas.
@@ -97,6 +99,6 @@ Cada máquina genera su propio `.env` y `.tls`: están excluidos de Git. Las ins
 
 ## Estado de la entrega
 
-La matriz documenta 18 amenazas, tres por cada categoría STRIDE, en los tres microservicios. La [suite de integridad](RESULTADOS_VERIFICACION.md#integridad-y-reversión-en-postgresql) ejecutó 13 verificaciones directas en PostgreSQL, incluida una reversión observada desde una conexión independiente. La [salida de PostgreSQL](evidencias/postgres-integridad.txt) acompaña el código de prueba. El Compose publica únicamente el gateway Traefik en loopback. Su incorporación es una decisión de arquitectura; el PDF no lo exige.
+La matriz documenta 18 amenazas de Órdenes, tres por cada categoría STRIDE, incluyendo el efecto de sus dependencias de identidad, catálogo e inventario. La [suite de integridad](RESULTADOS_VERIFICACION.md#integridad-y-reversión-en-postgresql) ejecutó 13 verificaciones directas en PostgreSQL, incluida una reversión observada desde una conexión independiente. La [salida de PostgreSQL](evidencias/postgres-integridad.txt) acompaña el código de prueba. El Compose publica únicamente el gateway Traefik en loopback. Su incorporación es una decisión de arquitectura; el PDF no lo exige.
 
 Los valores de ejemplo se mantienen en `.env.example`. Los archivos `.env`, las claves TLS y los volúmenes locales se generan en cada entorno.

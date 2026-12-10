@@ -5,3 +5,4 @@
 !nest-cli.json
 !src/
 !src/**
+!vitest.config.ts

@@ -261,6 +261,8 @@ python order-service/tests/verify_live.py
 
 ## Trazabilidad STRIDE
 
+El objeto del modelado es Órdenes. Las comprobaciones en Usuarios y Productos verifican dependencias necesarias para proteger la identidad del comprador, las decisiones y los importes de sus pedidos. La [matriz de 18 amenazas](STRIDE_ORDER_SERVICE.md) detalla ese impacto y distingue los controles de Órdenes de los aplicados por cada dependencia; la [cobertura unitaria](PRUEBAS_STRIDE.md) indica qué parte ejecuta cada prueba.
+
 | STRIDE | Amenaza y CWE | Control aplicado | Evidencia |
 | --- | --- | --- | --- |
 | **S · Suplantación** | Reutilización de una sesión revocada · **CWE-294**. Credenciales en tránsito · **CWE-319**. | Órdenes valida el JWT en Usuarios y usa TLS con CA y nombre verificados. | Pruebas 4, 16, 17 y 18. |
