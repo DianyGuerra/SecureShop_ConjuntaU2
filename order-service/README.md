@@ -28,13 +28,17 @@ Los volúmenes predeterminados del Compose unificado son independientes de los C
 
 El Compose publica Traefik en `127.0.0.1`. Las llamadas de Traefik a Órdenes y de Órdenes a Usuarios y Productos usan HTTPS con verificación de la CA y del nombre del servicio. Usuarios contabiliza por IP del cliente las consultas de identidad reenviadas por Órdenes y Productos, y los inicios de sesión reenviados por Órdenes. Cada integración usa una clave exclusiva y obtiene la IP de la conexión de entrada. Si actualizas un `.env` existente, agrega `PRODUCTS_IDENTITY_KEY` con un valor aleatorio distinto de las claves de Órdenes e inventario.
 
-| Swagger | URL local |
+Para Linux, la generación usa `sh order-service/New-ComposeTls.sh`. Los requisitos y la actualización de certificados están en el [README raíz](../README.md#arranque-reproducible).
+
+Las siguientes URLs solo se publican al habilitar `compose.direct.yaml` para diagnóstico:
+
+| Swagger directo opcional | URL local |
 | --- | --- |
 | Usuarios | [https://127.0.0.1:3001/docs](https://127.0.0.1:3001/docs) |
 | Productos | [https://127.0.0.1:8000/docs](https://127.0.0.1:8000/docs) |
 | Órdenes | [https://127.0.0.1:8001/docs](https://127.0.0.1:8001/docs) |
 
-Si el navegador avisa que la CA local es desconocida, agrega `.tls/ca.crt` al almacén de autoridades raíz de confianza de tu usuario. Para comprobar HTTPS desde la terminal puedes pasar esa CA a `curl.exe --cacert .tls/ca.crt https://127.0.0.1:3001/docs`. Usuarios sigue en `NODE_ENV=production` y el Compose local activa su documentación con `SWAGGER_ENABLED`. Puedes cambiar los puertos del host mediante `USERS_HTTPS_PORT` y `PRODUCTS_HTTPS_PORT` en el `.env` raíz.
+Si el navegador avisa que la CA local es desconocida, agrega `.tls/ca.crt` al almacén de autoridades raíz de confianza del usuario. En Windows puedes comprobar el gateway con `curl.exe --cacert .tls/ca.crt https://127.0.0.1:8088/health`; en Linux usa `curl`. `GATEWAY_PORT` controla la entrada pública. `USERS_HTTPS_PORT`, `PRODUCTS_HTTPS_PORT` y `ORDERS_HTTP_PORT` solo afectan al override directo; los tres accesos utilizan HTTPS.
 
 La separación de roles se aplica a la cuenta autenticada. En la demostración el administrador registra cuentas con una contraseña inicial. Si también conoce las credenciales de una cuenta de cliente distinta, esa sesión se identifica como cliente. Un alta para producción requiere que el titular establezca su contraseña mediante un canal verificado. Los precios de Órdenes siempre provienen del catálogo, con cualquier cuenta.
 
@@ -83,9 +87,23 @@ Productos expone dos operaciones internas protegidas por un secreto exclusivo de
 Primero ejecuta `docker compose up -d --build --wait` en la raíz para que Usuarios cargue sus roles y cuentas de arranque y Productos prepare un catálogo con stock (`ENABLE_PRODUCT_SEED=true`). Después ejecuta la seed en el contenedor de Órdenes, usando un entorno de demostración:
 
 ```powershell
-$env:BOOTSTRAP_ADMIN_PASSWORD = Read-Host 'Contraseña de shop-admin del .env' -MaskInput
-$env:ORDERS_SEED_BUYER_PASSWORD = Read-Host 'Contraseña para el comprador de demo (mínimo 12 caracteres)' -MaskInput
+$claveAdmin = Read-Host 'Contraseña de shop-admin del .env' -AsSecureString
+$claveComprador = Read-Host 'Contraseña para el comprador de demo (mínimo 12 caracteres)' -AsSecureString
+$env:BOOTSTRAP_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', $claveAdmin).Password
+$env:ORDERS_SEED_BUYER_PASSWORD = [System.Net.NetworkCredential]::new('', $claveComprador).Password
 docker compose exec -T -e SEED_DEMO_ORDERS=1 -e BOOTSTRAP_ADMIN_PASSWORD -e ORDERS_SEED_BUYER_PASSWORD orders python -m app.seed_orders
+```
+
+En Linux con Bash, solicita las mismas contraseñas sin mostrarlas:
+
+```sh
+read -r -s -p 'Contraseña de shop-admin del .env: ' BOOTSTRAP_ADMIN_PASSWORD
+printf '\n'
+read -r -s -p 'Contraseña del comprador de demo (mínimo 12 caracteres): ' ORDERS_SEED_BUYER_PASSWORD
+printf '\n'
+export BOOTSTRAP_ADMIN_PASSWORD ORDERS_SEED_BUYER_PASSWORD
+docker compose exec -T -e SEED_DEMO_ORDERS=1 -e BOOTSTRAP_ADMIN_PASSWORD -e ORDERS_SEED_BUYER_PASSWORD orders python -m app.seed_orders
+unset BOOTSTRAP_ADMIN_PASSWORD ORDERS_SEED_BUYER_PASSWORD
 ```
 
 La seed crea o reutiliza al comprador `secure-shop-demo-orders`, verifica su rol, completa su perfil y consulta un producto activo con stock. Hace dos altas por la API y muestra sus UUID bajo las etiquetas `aprobar` y `rechazar`. Ambas órdenes empiezan en `PENDING`. Desde Swagger, inicia sesión como `shop-recaudador` y usa el UUID correspondiente en cada decisión.
@@ -94,7 +112,7 @@ Si repites el comando con la misma contraseña del comprador, devuelve los mismo
 
 ## Verificación
 
-Órdenes devuelve `X-Request-Id` en las respuestas y reenvía ese valor a Usuarios y Productos. En el historial de una orden, `request_id` identifica la solicitud que registró cada evento. Los eventos anteriores a la migración pueden mostrar `null`. Al actualizar Compose, ejecuta el trabajo `orders-init` con la imagen nueva antes de iniciar Órdenes.
+La auditoría actual relaciona eventos y asignaciones mediante el UUID de la orden. La generación y propagación de `X-Request-Id` en Órdenes y su persistencia como `request_id` en los eventos siguen pendientes; el código actual no incluye ese campo ni su migración.
 
 La matriz [STRIDE](../STRIDE_ORDER_SERVICE.md) relaciona cada control con su CWE y con la evidencia esperada. La [prueba en vivo](tests/verify_live.py) usa las tres APIs y crea cuentas, órdenes y movimientos de inventario. Ejecútala solo contra un Compose de demostración desechable. Establece `VERIFY_DISPOSABLE_STACK=1`, `BOOTSTRAP_ADMIN_PASSWORD` y `BOOTSTRAP_REVIEWER_PASSWORD` en la terminal y ejecuta `python order-service/tests/verify_live.py`. Usa `ORDERS_TEST_URL` si elegiste otro puerto.
 

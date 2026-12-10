@@ -1,37 +1,17 @@
-Verificación de Traefik 
+Verificación actual de Traefik con cuatro pares TLS
 
-Entorno: Compose secureshop-gwcheck, volúmenes separados, puerto host 18088.
-Imágenes de APIs Python 3.12. Gateway construido con Traefik v3.6.
-docker compose -p secureshop-gwcheck up -d --build --wait: salida 0.
-Gateway, tres APIs y tres bases: healthy; inicializadores: completados.
-Compilación NestJS dentro del build: correcta.
+Entorno aislado secureshop-readmecheck, construido con certificados nuevos.
+HTTPS entre cliente y gateway y entre gateway y las tres APIs.
+CA y nombre verificados; no se desactivó la comprobación de certificados.
 
-verify_local_swagger.py contra https://users:8088, con CA local y nombre verificados:
-Usuarios: Swagger y OpenAPI disponibles, la ruta protegida exige un JWT.
-Productos: Swagger y OpenAPI disponibles, la ruta protegida exige un JWT.
-Órdenes: Swagger y OpenAPI disponibles, la ruta protegida exige un JWT.
-Gateway: rutas internas bloqueadas y salud de las tres APIs disponible.
-Gateway: selector Swagger, redirección y límite de cuerpo verificados.
-Salida 0.
+verify_local_swagger.py: salida 0.
+Usuarios: Swagger y OpenAPI disponibles; la ruta protegida exige JWT.
+Productos: Swagger y OpenAPI disponibles; la ruta protegida exige JWT.
+Órdenes: Swagger y OpenAPI disponibles; la ruta protegida exige JWT.
+Rutas internas bloqueadas, tres health checks, selector, redirección y límite de cuerpo verificados.
 
-verify_live.py contra el mismo gateway, exclusivamente con datos desechables:
+verify_live.py: salida 0.
 Flujo aprobado: alta, roles, validaciones, acceso, auditoría, stock, rechazo y revocación.
-Salida 0.
 
-docker compose config --quiet: salida 0.
-docker compose -f compose.yaml -f compose.direct.yaml config --quiet: salida 0.
-git diff --check: salida 0.
-
-Límite observado: Python 3.14 rechaza los certificados locales preexistentes por
-Missing Authority Key Identifier. No se desactivó TLS. Los scripts se ejecutaron
-con Python 3.12 de las imágenes del proyecto. El generador de certificados ahora
-incluye AKI/SKI para futuras rotaciones; no se reemplazaron claves existentes.
-
-El entorno aislado se detuvo sin borrar volúmenes. Los pasos y las variables para
-repetir las comprobaciones se encuentran en api-gateway/README.md.
-
-Aplicación al entorno local secureshop: docker compose up -d --build --wait,
-salida 0. Se conservaron los volúmenes existentes. Las tres APIs, las tres bases
-y el gateway quedaron healthy. Solo gateway publica 127.0.0.1:8088.
-verify_local_swagger.py se repitió sobre este entorno sin mutaciones: salida 0,
-incluida la redirección de Productos sin barra final hacia la URL HTTPS pública.
+Las comprobaciones HTTP usaron Python 3.14 con la CA nueva.
+La configuración y la repetición están en api-gateway/README.md.

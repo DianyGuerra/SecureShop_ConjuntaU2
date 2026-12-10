@@ -1,335 +1,70 @@
-# Guía para clonar y levantar el proyecto
+# Microservicio de Productos
 
-La ejecución integrada, RBAC, pruebas de seguridad y demostración están en
-[GUIA_INTEGRACION_JWT.md](../GUIA_INTEGRACION_JWT.md).
-Todas las rutas CRUD requieren Bearer JWT; `/health` permanece público.
-Los resultados realmente ejecutados están en [RESULTADOS_VERIFICACION.md](../RESULTADOS_VERIFICACION.md).
+Productos administra el catálogo y el inventario que consume Órdenes. El [README raíz](../README.md#arranque-reproducible) es el procedimiento de instalación para Windows y Linux: incluye clonado, variables, certificados y arranque de todos los servicios.
 
-## 1. Clonar el repositorio
+## Ejecución integrada
 
-Como no tengo la URL concreta de tu repositorio, utiliza:
+Después de preparar `.env` y los nueve archivos TLS desde la raíz:
 
-```bash
-git clone <URL_DEL_REPOSITORIO>
+```sh
+docker compose up -d --build --wait
+docker compose ps
 ```
 
-Por ejemplo:
+Abre [Swagger del gateway](https://127.0.0.1:8088/docs/) y selecciona **Productos**. Las rutas públicas empiezan por `/api/v1/products`, `/api/v1/categories` y `/api/v1/product-categories`. Los CRUD exigen un JWT emitido por Usuarios.
 
-```bash
-git clone https://github.com/usuario/product-service.git
-```
+El gateway verifica el certificado de Productos. Productos verifica la identidad mediante HTTPS en Usuarios, con la CA interna y sus roles vigentes. El Compose raíz configura conexión PostgreSQL, clave interna de inventario, integración de identidad y catálogo de ejemplo; no hace falta crear un `.env` dentro de esta carpeta para ese arranque.
 
-Entrar al proyecto:
+## Identidad y permisos
 
-```bash
-cd product-service
-```
+Inicia sesión en Usuarios a través de Swagger. Usa `shop-admin` y el valor de `BOOTSTRAP_ADMIN_PASSWORD` para administrar el catálogo, o un comprador con CLIENTE para consultar. Pega solo el accessToken en **Authorize**.
 
-## 2. Verificar Python
+| Recurso | Lectura | Escritura | Eliminación |
+| --- | --- | --- | --- |
+| Productos | ADMIN, OPERADOR, CLIENTE | ADMIN, OPERADOR | ADMIN |
+| Categorías | ADMIN, OPERADOR, CLIENTE | ADMIN | ADMIN |
+| Producto-categoría | ADMIN, OPERADOR, CLIENTE | ADMIN, OPERADOR | ADMIN, OPERADOR |
 
-El proyecto puede ejecutarse con Python 3.12:
-
-```bash
-python --version
-```
-
-Resultado esperado:
-
-```text
-Python 3.12.x
-```
-
-## 3. Crear entorno virtual
-
-En PowerShell:
-
-```powershell
-python -m venv .venv
-```
-
-Activarlo:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-Deberías observar:
-
-```text
-(.venv) PS ...\product-service>
-```
-
-Salir del entorno virtual:
-
-```
-deactivate
-```
-## 4. Instalar dependencias
-
-Si el proyecto contiene:
-
-```text
-requirements.txt
-```
-
-ejecuta:
-
-```bash
-pip install -r requirements.txt
-```
-
-Las dependencias principales son:
-
-- FastAPI
-- Uvicorn
-- SQLAlchemy
-- psycopg
-- pydantic-settings
-- python-dotenv
-
-Instala únicamente las dependencias declaradas; no regeneres el archivo con
-`pip freeze` desde un entorno que incluya paquetes ajenos al proyecto:
-
-```bash
-pip install -r requirements.txt
-```
-
-## 5. Configurar variables de entorno
-
-Crea:
-
-```text
-.env
-```
-
-Puedes utilizar:
-
-```env
-APP_NAME=product-service
-APP_VERSION=1.0.0
-API_V1_STR=/api/v1
-
-ENABLE_SEED=true
-
-DB_HOST=127.0.0.1
-DB_PORT=5433
-DB_NAME=product_db
-DB_USER=product_user
-DB_PASSWORD=Product_DB_2026.Change.This.Password
-```
-
-Si reutilizas PostgreSQL en el puerto estándar:
-
-```env
-DB_PORT=5432
-```
-
-## 6. Levantar PostgreSQL
-
-Si tienes un `docker-compose.yml` propio del product-service:
-
-```bash
-docker compose -f docker-compose.product-db.yml up -d --wait
-```
-
-Verifica:
-
-```bash
-docker compose -f docker-compose.product-db.yml ps
-```
-
-El estado debería indicar algo similar a:
-
-```text
-product-postgres    Up    healthy
-```
-
-### Si ya tienes PostgreSQL del User Service
-
-Si el otro PostgreSQL utiliza:
-
-```yaml
-5432:5432
-```
-
-no levantes otro contenedor también con:
-
-```yaml
-5432:5432
-```
-
-porque obtendrás un error de puerto ocupado.
-
-Para Product Service puedes utilizar:
-
-```yaml
-ports:
-  - "5433:5432"
-```
-
-Entonces en `.env`:
-
-```env
-DB_PORT=5433
-```
-
-La lógica es:
-
-```text
-Windows             Docker
-localhost:5433 ───► PostgreSQL:5432
-```
-
-## 7. Verificar la base de datos
-
-Por ejemplo:
-
-```bash
-docker exec -it product-postgres psql -U product_user -d product_db
-```
-
-Dentro de PostgreSQL:
-
-```sql
-\dt
-```
-
-Una vez levantada la aplicación deberían aparecer:
-
-```text
-products
-categories
-product_categories
-```
-
-Salir:
-
-```sql
-\q
-```
-
-## 8. Levantar FastAPI
-
-Con el entorno virtual activado:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Resultado esperado:
-
-```text
-INFO: Uvicorn running on http://127.0.0.1:8000
-INFO: Application startup complete.
-```
-
-## 9. Seed automático
-
-Como tenemos:
-
-```env
-ENABLE_SEED=true
-```
-
-al iniciar el proyecto se ejecutará:
-
-```text
-init_db()
-      │
-      ▼
-crear tablas
-      │
-      ▼
-seed_database()
-      │
-      ├── categorías
-      ├── productos
-      └── producto-categoría
-```
-
-Por ejemplo:
-
-```text
-🌱 Iniciando siembra de Product Service
-
-📂 Registrando categorías...
-📦 Registrando productos...
-🔗 Registrando relaciones producto-categoría...
-
-✅ Siembra completada correctamente
-```
-
-El seed es idempotente, por lo que reiniciar la aplicación no debería duplicar los registros.
-
-También se puede ejecutar manualmente:
-
-```bash
-python -m app.db.seed
-```
-
-## 10. Comprobar que funciona
-
-Abre:
-
-```text
-http://127.0.0.1:8000/health
-```
-
-Respuesta:
+Ejemplo de producto para una cuenta autorizada:
 
 ```json
-{
-  "status": "ok",
-  "service": "product-service"
-}
+{"sku":"DEMO-UNICO-001","nombre":"Producto de prueba","precio_venta":19.90,"stock":12,"stock_minimo":2}
 ```
 
-Después:
+Usa un SKU distinto por alta. Órdenes obtiene el precio del catálogo y conserva el aplicado en el detalle del pedido.
 
-```text
-http://127.0.0.1:8000/docs
+## Salud y catálogo inicial
+
+La salud pública se consulta en `https://127.0.0.1:8088/api/v1/health/products`. El esquema está en `/docs/products/openapi.json`. La variable raíz `ENABLE_PRODUCT_SEED` controla el seed; se activa por defecto en Compose. Para una base reutilizada cuyo catálogo no quieras sembrar, configura `ENABLE_PRODUCT_SEED=false`.
+
+Las rutas `/internal/orders` son para Órdenes: exigen la clave interna y no se publican mediante Traefik. La asignación usa el UUID del pedido para evitar un doble descuento.
+
+## Diagnóstico
+
+Desde la raíz:
+
+```sh
+docker compose logs --tail 100 products users
+docker compose exec products-db psql -U product_user -d product_db
 ```
 
-Swagger permitirá ejecutar directamente:
+En psql, `\dt` lista tablas y `\q` sale. Los comandos corresponden al Compose raíz, cuyas bases no publican puertos en el host.
 
-- Products
-- Categories
-- Product Categories
+Para diagnóstico opcional, `docker compose -f compose.yaml -f compose.direct.yaml up -d --build --wait` publica también Productos en `https://127.0.0.1:8000/docs`. Ese acceso sigue usando HTTPS y no sustituye el gateway predeterminado.
 
-sin necesidad de Postman.
+## Pruebas
 
-## 11. Secuencia recomendada después de clonar
+Desde la raíz, prueba unitaria STRIDE de Productos sin base ni API:
 
-En Windows/PowerShell, el proceso completo puede resumirse así:
-
-```powershell
-git clone <URL_DEL_REPOSITORIO>
-
-cd product-service
-
-python -m venv .venv
-
-.venv\Scripts\Activate.ps1
-
-pip install -r requirements.txt
-
-docker compose -f docker-compose.product-db.yml up -d --wait
-
-uvicorn app.main:app --reload
+```sh
+docker compose -f compose.stride.yaml run --rm --build products-tests
 ```
 
-Después accede a:
+Para la suite completa de desarrollo, con Python 3.12 y un entorno virtual, desde esta carpeta:
 
-Swagger:
-
-```text
-http://127.0.0.1:8000/docs
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest tests -q
 ```
 
-Health:
-
-```text
-http://127.0.0.1:8000/health
-```
-
-Si `ENABLE_SEED=true`, no necesitas registrar manualmente datos iniciales: al levantar el servicio se crearán automáticamente categorías, productos y sus relaciones producto-categoría.
+La suite real exige opt-in y su propia preparación; no está habilitada por defecto. Los Compose locales de esta carpeta y `example.env.dist` sirven para desarrollo separado y no deben confundirse con el Compose raíz. [Integración JWT](../GUIA_INTEGRACION_JWT.md) · [Plan de seguridad](../PLAN_PRUEBAS_SEGURIDAD.md) · [Resultados](../RESULTADOS_VERIFICACION.md)

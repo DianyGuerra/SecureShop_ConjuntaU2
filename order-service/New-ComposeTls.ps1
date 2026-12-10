@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) '.tls'),
     [string]$CaKeyFile
 )

@@ -1,0 +1,14 @@
+name: secureshop-stride
+services:
+  orders-tests:
+    build: ./order-service
+    volumes: [./order-service/tests:/app/tests:ro, ./scripts/run_stride.py:/app/run_stride.py:ro]
+    command: [python, run_stride.py]
+  products-tests:
+    build: ./product-service
+    volumes: [./product-service/tests:/app/tests:ro, ./scripts/run_stride.py:/app/run_stride.py:ro]
+    command: [python, run_stride.py]
+  users-tests:
+    build:
+      context: ./ms-users-nestjs
+      dockerfile: Dockerfile.test

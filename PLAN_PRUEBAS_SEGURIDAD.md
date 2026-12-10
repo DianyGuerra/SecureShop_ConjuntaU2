@@ -4,18 +4,12 @@ Con el Compose actual, usa [Swagger del gateway](https://127.0.0.1:8088/docs/) y
 
 La demostración sigue una compra desde el alta del cliente hasta la decisión del recaudador. Usa Swagger como interfaz de prueba de las tres APIs. Las consultas de PostgreSQL corroboran qué datos se guardaron y las comprobaciones de terminal cubren controles que Swagger no puede mostrar por sí solo. El plan cubre la interfaz Swagger del proyecto, las validaciones en las APIs y la persistencia.
 
-## Preparar los tres Swagger
+## Preparar Swagger y el entorno de demostración
 
-El [Compose de SecureShop](compose.yaml) publica los tres servicios en `127.0.0.1`. Swagger de Usuarios se habilita por defecto mediante `USERS_SWAGGER_ENABLED`.
+El [Compose raíz](compose.yaml) publica solo Traefik. Abre `https://127.0.0.1:8088/docs/` y selecciona Usuarios, Productos u Órdenes; los tres contratos usan el mismo origen. La salud de cada API se consulta en `/api/v1/health`, `/api/v1/health/products` y `/health`, respectivamente.
 
-| Servicio | Puerto publicado | Swagger | Variable de puerto |
-| --- | --- | --- | --- |
-| Usuarios | `127.0.0.1:3001` · HTTPS | [https://users:3001/docs](https://users:3001/docs) | `USERS_HTTPS_PORT` |
-| Productos | `127.0.0.1:8000` · HTTPS | [https://products:8000/docs](https://products:8000/docs) | `PRODUCTS_HTTPS_PORT` |
-| Órdenes | `127.0.0.1:8001` · HTTPS local | [https://127.0.0.1:8001/docs](https://127.0.0.1:8001/docs) | `ORDERS_HTTP_PORT` |
-
-1. Abre Docker Desktop. Desde la raíz del proyecto, prepara el `.env` y los certificados internos según el [arranque de Órdenes](order-service/README.md#arranque-unificado-desde-la-raíz-de-secureshop).
-2. Para consultar el entorno que ya corre, usa `$compose = @('compose')` y `docker @compose ps`. Para ejecutar todo el plan, incluidas las pruebas que cambian roles y stock, arranca un entorno de demostración con volúmenes nuevos. Usa una terminal dedicada para conservar los valores de esa demo y ejecutar las consultas de PostgreSQL.
+1. Prepara `.env` y los nueve archivos TLS con el [README raíz](README.md#arranque-reproducible). No hace falta modificar el archivo hosts.
+2. Para ejecutar el plan completo utiliza datos desechables. En una terminal PowerShell dedicada, desde la raíz:
 
    ```powershell
    $demo = "secureshop-demo-" + (Get-Date -Format yyyyMMddHHmmss)
@@ -26,18 +20,16 @@ El [Compose de SecureShop](compose.yaml) publica los tres servicios en `127.0.0.
    $env:USERS_SWAGGER_ENABLED = 'true'
    $env:BOOTSTRAP_ADMIN_PASSWORD = 'SoloDemo-Admin-2026!'
    $env:BOOTSTRAP_REVIEWER_PASSWORD = 'SoloDemo-Recaudador-2026!'
-
-   # Si el entorno habitual ya ocupa los puertos, usa estos tres para la demo.
-   # $env:USERS_HTTPS_PORT = '13001'
-   # $env:PRODUCTS_HTTPS_PORT = '18080'
-   # $env:ORDERS_HTTP_PORT = '18081'
-
+   $env:GATEWAY_PORT = '18088'
+   $env:GATEWAY_SUBNET = '172.30.100.0/24'
+   $env:GATEWAY_IP = '172.30.100.10'
    $compose = @('compose', '-p', $demo)
    docker @compose up -d --build --wait
    docker @compose ps
    ```
 
-3. Para abrir los Swagger HTTPS, agrega temporalmente `127.0.0.1 users products` en el archivo `C:\Windows\System32\drivers\etc\hosts` con permisos de administrador si esos nombres aún no apuntan al host local. Estos nombres coinciden con los certificados del proyecto. Importa únicamente el certificado público `.tls/ca.crt` al almacén de confianza del usuario actual desde PowerShell y conserva la huella para retirarlo al final si lo agregaste para esta demo.
+   Los volúmenes, puerto y red son distintos de la instancia habitual. Si esa red o puerto ya están ocupados, elige otros y conserva GATEWAY_IP dentro de GATEWAY_SUBNET. En Linux, las mismas variables se configuran con `export`; el [README raíz](README.md) contiene el procedimiento de certificados de ambos sistemas.
+3. Confía en el certificado público `.tls/ca.crt`. En Windows, si quieres registrar si ya estaba importado:
 
    ```powershell
    $huellaCA = (Get-PfxCertificate -FilePath .tls/ca.crt).Thumbprint
@@ -48,7 +40,10 @@ El [Compose de SecureShop](compose.yaml) publica los tres servicios en `127.0.0.
    }
    ```
 
-4. Abre los Swagger de la tabla. Si levantaste la demo en paralelo con los puertos alternativos, usa [Usuarios](https://users:13001/docs), [Productos](https://products:18080/docs) y [Órdenes](https://127.0.0.1:18081/docs) para esa instancia. Usa **Try it out → Execute**. En **Authorize** pega el `accessToken` sin escribir `Bearer`. Cada Swagger mantiene su propia autorización. Los enlaces HTTPS deben abrir sin alertas de certificado. Si el navegador ya estaba abierto, reinícialo tras configurar la confianza.
+   En Linux importa la CA en el almacén utilizado por tu navegador. No importes claves privadas.
+4. Para la demo anterior abre `https://127.0.0.1:18088/docs/`. Cambia de API mediante el selector y pega el accessToken en **Authorize**, sin escribir Bearer. Autoriza cada contrato si es necesario. Usa **Try it out → Execute**.
+
+El override `compose.direct.yaml` solo se necesita para diagnóstico con puertos separados. No lo requiere esta demostración.
 
 ## Usuarios y claves de demostración
 
@@ -251,15 +246,18 @@ python -m unittest discover -s tests -p test_orders.py
 npm test -- src/auth/authentication-tracker.spec.ts
 ```
 
-**Flujo automatizado alternativo.** Desde la raíz, usa la misma terminal de la demo para que el script reciba las dos claves de arranque configuradas en el paso 2. Este script crea cuentas y mueve inventario. Ejecútalo sobre otro arranque limpio si ya hiciste la secuencia manual.
+### Flujo automatizado alternativo
+ Desde la raíz, usa la misma terminal de la demo para que el script reciba las dos claves de arranque configuradas en el paso 2. Este script crea cuentas y mueve inventario. Ejecútalo sobre otro arranque limpio si ya hiciste la secuencia manual.
 
 ```powershell
 $env:VERIFY_DISPOSABLE_STACK = '1'
-$env:ORDERS_TEST_URL = 'https://127.0.0.1:8001' # Usa 18081 si elegiste los puertos alternativos.
+$env:ORDERS_TEST_URL = "https://127.0.0.1:$env:GATEWAY_PORT"
 python order-service/tests/verify_live.py
 ```
 
 ## Trazabilidad STRIDE
+
+El objeto del modelado es Órdenes. Las comprobaciones en Usuarios y Productos verifican dependencias necesarias para proteger la identidad del comprador, las decisiones y los importes de sus pedidos. La [matriz de 18 amenazas](STRIDE_ORDER_SERVICE.md) detalla ese impacto y distingue los controles de Órdenes de los aplicados por cada dependencia; la [cobertura unitaria](PRUEBAS_STRIDE.md) indica qué parte ejecuta cada prueba.
 
 | STRIDE | Amenaza y CWE | Control aplicado | Evidencia |
 | --- | --- | --- | --- |
@@ -270,8 +268,8 @@ python order-service/tests/verify_live.py
 | **D · Denegación de servicio** | Consumo de recursos sin límites suficientes · **CWE-770**. | Límites de tasa, tamaño, líneas, plazo, concurrencia y cuota de consulta de identidad por IP. | Prueba 18. |
 | **E · Elevación de privilegios** | Cliente que decide o administrador que compra · **CWE-863**. | Roles vigentes en cada operación. El cliente crea, el recaudador decide y el administrador tiene prohibida la compra incluso con rol combinado. | Pruebas 4, 10 y 15. |
 
-La evaluación original de riesgos y sus puntuaciones se conservan en [STRIDE_ORDER_SERVICE.md](STRIDE_ORDER_SERVICE.md).
+Las 18 amenazas, sus controles y las ocho columnas requeridas por el PDF se encuentran en [STRIDE_ORDER_SERVICE.md](STRIDE_ORDER_SERVICE.md).
 
 ## Cerrar la demostración
 
-Desde la terminal dedicada a la demo, ejecuta `docker @compose down` para detener su proyecto y conservar los volúmenes como evidencia. Retira la línea de `hosts` que agregaste y, si importaste la CA solo para esta prueba, quítala con `if ($caAgregada) { Remove-Item -LiteralPath $rutaCA }`. Cierra la terminal para descartar las variables de la demo.
+Desde la terminal dedicada a la demo, ejecuta `docker @compose down` para detener su proyecto y conservar los volúmenes como evidencia. Si importaste la CA solo para esta prueba, quítala con `if ($caAgregada) { Remove-Item -LiteralPath $rutaCA }`. Cierra la terminal para descartar las variables de la demo.

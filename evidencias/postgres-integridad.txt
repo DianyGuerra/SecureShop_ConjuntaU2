@@ -1,4 +1,4 @@
-PostgreSQL 16.15 | rol order_runtime
+PostgreSQL 16.16 | rol order_runtime
 PG-01 PASS | escritura válida | cliente=1 orden=1 ítem=1 evento=1
 PG-02 PASS | CHECK cantidad | SQLSTATE 23514 | estado anterior preservado
 PG-03 PASS | CHECK precio unitario | SQLSTATE 23514 | estado anterior preservado

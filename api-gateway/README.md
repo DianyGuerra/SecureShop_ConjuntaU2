@@ -57,7 +57,7 @@ python order-service/tests/verify_local_swagger.py
 
 La última comprobación no modifica datos: verifica los tres esquemas, JWT obligatorio, salud y bloqueo de rutas internas. Para comprobar compra, privacidad, roles y decisiones sobre un Compose desechable:
 
-Los scripts se verifican con Python 3.12, como las imágenes de las APIs. Python 3.13+ exige extensiones adicionales en certificados antiguos; el generador actualizado incluye AKI/SKI. Si un certificado anterior falla con `Missing Authority Key Identifier`, preparar una rotación siguiendo la guía de Órdenes, sin desactivar la verificación TLS.
+Las imágenes de las APIs usan Python 3.12. En la comprobación actual los scripts HTTP también pasaron con Python 3.14 y los certificados recién generados, que incluyen AKI/SKI. Si un certificado previo falla con `Missing Authority Key Identifier`, rótalo siguiendo la guía de Órdenes, sin desactivar la verificación TLS. [Resultados actuales](../RESULTADOS_VERIFICACION.md).
 
 ```powershell
 $env:VERIFY_DISPOSABLE_STACK = '1'

@@ -1,0 +1,133 @@
+products-tests-1  | E2 — Elevación de privilegios sobre el catálogo
+orders-tests-1    | D2 — Agotamiento de recursos con cuerpos excesivos
+users-tests-1     |
+orders-tests-1    | Qué verifica: el middleware rechaza el cuerpo antes de ejecutar la aplicación.
+orders-tests-1    | Entrada: dos cuerpos consecutivos de 16 385 bytes con un solo cupo.
+orders-tests-1    | Resultado esperado: ambos reciben HTTP 413 y el cupo queda disponible tras el rechazo. ... APROBADA
+orders-tests-1    |
+orders-tests-1    | S3 — Suplantación de Usuarios o Productos
+orders-tests-1    | Qué verifica: los clientes exigen TLS, certificado y nombre de servidor válidos.
+orders-tests-1    | Entrada: creación de clientes con transporte sustituido y URL remota HTTP.
+orders-tests-1    | Resultado esperado: verificación TLS activa y rechazo de HTTP remoto; sin handshake real. ... APROBADA
+products-tests-1  | Qué verifica: las guardas distinguen lectura, escritura y administración.
+orders-tests-1    |
+products-tests-1  | Entrada: cuentas CLIENTE, OPERADOR y ADMIN.
+orders-tests-1    | D3 — Indisponibilidad de un servicio dependiente
+products-tests-1  | Resultado esperado: CLIENTE no escribe; OPERADOR escribe sin eliminar; ADMIN administra. ... APROBADA
+products-tests-1  |
+products-tests-1  | S2 — Suplantación del servicio de Órdenes
+orders-tests-1    | Qué verifica: errores de conexión y espera producen un error controlado.
+products-tests-1  | Qué verifica: las operaciones internas exigen la clave del servicio autorizado.
+products-tests-1  | Entrada: claves ausentes, incorrectas y correcta.
+products-tests-1  | Resultado esperado: HTTP 403 para claves inválidas y acceso con la clave válida. ... APROBADA
+users-tests-1     | > user-service@0.0.1 test
+users-tests-1     | > vitest run src/stride.security.spec.ts --reporter=verbose
+orders-tests-1    | Entrada: ReadTimeout y ConnectError simulados con detalles internos.
+users-tests-1     |
+orders-tests-1    | Resultado esperado: HTTP 503 sin direcciones ni detalles privados del transporte. ... APROBADA
+orders-tests-1    |
+users-tests-1     |
+orders-tests-1    | E1 — Elevación de privilegios mediante roles combinados
+products-tests-1  |
+users-tests-1     |  RUN  v4.1.12 /app
+products-tests-1  | T3 — Manipulación del inventario por reintentos
+users-tests-1     |
+orders-tests-1    | Qué verifica: ADMIN + CLIENTE no compra y CLIENTE no decide.
+orders-tests-1    | Entrada: cuentas con roles incompatibles, insuficientes y permitidos.
+orders-tests-1    | Resultado esperado: HTTP 403 para operaciones prohibidas y acceso para roles válidos. ... APROBADA
+products-tests-1  | Qué verifica: repetir una asignación no vuelve a descontar stock.
+products-tests-1  | Entrada: asignación inicial, duplicado simulado y reintento con cantidad distinta.
+orders-tests-1    |
+products-tests-1  | Resultado esperado: stock de 5 a 3 una sola vez; HTTP 409 si cambia el detalle. ... APROBADA
+users-tests-1     | stdout | src/stride.security.spec.ts > S1 — Suplantación con una sesión revocada o una cuenta desactivada
+orders-tests-1    | I1 — Divulgación de órdenes de otro comprador
+orders-tests-1    | Qué verifica: detalle e historial se restringen al propietario autenticado.
+orders-tests-1    | Entrada: consulta sin coincidencia para el comprador actual.
+orders-tests-1    | Resultado esperado: filtros por comprador y orden; respuesta 404 sin datos ajenos. ... APROBADA
+orders-tests-1    |
+orders-tests-1    | I2 — Exposición innecesaria de datos al recaudador
+products-tests-1  |
+products-tests-1  |
+orders-tests-1    | Qué verifica: la revisión incluye estados abiertos y omite datos personales.
+orders-tests-1    | Entrada: consulta de bandeja y orden con nombre, correo y dirección privados.
+orders-tests-1    | Resultado esperado: filtro PENDING/APPROVING; proyección sin datos de facturación. ... APROBADA
+orders-tests-1    |
+users-tests-1     | S1 — Suplantación con una sesión revocada o una cuenta desactivada
+orders-tests-1    | R1 — Repudio de una decisión sobre una orden
+orders-tests-1    | Qué verifica: el rechazo deja constancia de quién actuó y qué cambió.
+orders-tests-1    | Entrada: orden pendiente y recaudador que la rechaza.
+orders-tests-1    | Resultado esperado: evento con actor, orden y transición; decisión con fecha. ... APROBADA
+orders-tests-1    |
+orders-tests-1    | R2 — Alteración del historial de auditoría
+orders-tests-1    | Qué verifica: el inicializador prepara una política de auditoría de solo inserción.
+users-tests-1     | Qué verifica: la estrategia de autenticación rechaza identidades que ya no son válidas.
+users-tests-1     | Entrada: versión de sesión vigente, versión revocada y cuenta inexistente o desactivada.
+orders-tests-1    | Entrada: inicialización PostgreSQL con conexión sustituida.
+orders-tests-1    | Resultado esperado: privilegios limitados y trigger contra cambios; PG-12 verifica su aplicación real. ... APROBADA
+orders-tests-1    |
+products-tests-1  | ----------------------------------------------------------------------
+products-tests-1  | Ran 3 tests in 0.055s
+products-tests-1  |
+products-tests-1  | OK
+orders-tests-1    | R3 — Pérdida de trazabilidad de una asignación de stock
+orders-tests-1    | Qué verifica: una respuesta perdida conserva evidencia y permite reanudar.
+orders-tests-1    | Entrada: fallo de inventario simulado, seguido de un reintento satisfactorio.
+users-tests-1     | Resultado esperado: identidad vigente aceptada; los otros casos producen UnauthorizedException.
+users-tests-1     |
+users-tests-1     | stdout | src/stride.security.spec.ts > S1 — Suplantación con una sesión revocada o una cuenta desactivada
+users-tests-1     | Resultado: APROBADA
+users-tests-1     |
+users-tests-1     | stdout | src/stride.security.spec.ts > I3 — Divulgación del hash de una contraseña
+orders-tests-1    | Resultado esperado: APPROVING y evento inicial; mismo UUID y cantidades; cierre APPROVED. ... APROBADA
+users-tests-1     | I3 — Divulgación del hash de una contraseña
+orders-tests-1    |
+orders-tests-1    | T1 — Manipulación de precios y cantidades
+orders-tests-1    | Qué verifica: el comprador no puede imponer precios ni totales.
+orders-tests-1    | Entrada: precio o total ajeno al catálogo, cantidades inválidas y orden vacía.
+orders-tests-1    | Resultado esperado: rechazo de entradas inválidas; 3 × USD 0,10 = USD 0,30. ... APROBADA
+orders-tests-1    |
+orders-tests-1    | T2 — Inyección SQL mediante identificadores
+orders-tests-1    | Qué verifica: los UUID se enlazan como parámetros separados del SQL.
+orders-tests-1    | Entrada: identificadores de una orden y de su comprador.
+users-tests-1     | Qué verifica: la serialización excluye el hash aunque exista en la entidad.
+users-tests-1     | Entrada: entidad de usuario con nombre, correo y hash sensible.
+orders-tests-1    | Resultado esperado: ambos filtros parametrizados, sin UUID interpolados en SQL. ... APROBADA
+orders-tests-1    |
+orders-tests-1    |
+users-tests-1     | Resultado esperado: la respuesta conserva el nombre y omite password, passwordHash y el hash sensible.
+users-tests-1     |
+users-tests-1     | stdout | src/stride.security.spec.ts > I3 — Divulgación del hash de una contraseña
+orders-tests-1    | ----------------------------------------------------------------------
+users-tests-1     | Resultado: APROBADA
+orders-tests-1    | Ran 11 tests in 0.122s
+orders-tests-1    |
+users-tests-1     |
+users-tests-1     | stdout | src/stride.security.spec.ts > D1 — Agotamiento de cuotas compartidas de autenticación
+users-tests-1     | D1 — Agotamiento de cuotas compartidas de autenticación
+users-tests-1     | Qué verifica: el tracker distingue clientes y rechaza encabezados de identidad no confiables.
+users-tests-1     | Entrada: dos IP válidas, una clave incorrecta, HTTP y un emisor no autorizado.
+users-tests-1     | Resultado esperado: clientes válidos separados; los demás casos usan la IP de la conexión.
+users-tests-1     |
+users-tests-1     | stdout | src/stride.security.spec.ts > D1 — Agotamiento de cuotas compartidas de autenticación
+users-tests-1     | Resultado: APROBADA
+orders-tests-1    | OK
+users-tests-1     |
+users-tests-1     | stdout | src/stride.security.spec.ts > E3 — Elevación de privilegios al cambiar los propios roles
+users-tests-1     | E3 — Elevación de privilegios al cambiar los propios roles
+users-tests-1     | Qué verifica: solo ADMIN gestiona roles y no puede agregarse ni retirarse los propios.
+users-tests-1     | Entrada: cambios de roles propios, petición de CLIENTE y alta de rol para otro usuario.
+users-tests-1     | Resultado esperado: cambios propios rechazados sin persistir; CLIENTE bloqueado y ADMIN permitido para otro usuario.
+users-tests-1     |
+users-tests-1     | stdout | src/stride.security.spec.ts > E3 — Elevación de privilegios al cambiar los propios roles
+users-tests-1     | Resultado: APROBADA
+users-tests-1     |
+users-tests-1     |  ✓ src/stride.security.spec.ts > S1 — Suplantación con una sesión revocada o una cuenta desactivada 26ms
+users-tests-1     |  ✓ src/stride.security.spec.ts > I3 — Divulgación del hash de una contraseña 6ms
+users-tests-1     |  ✓ src/stride.security.spec.ts > D1 — Agotamiento de cuotas compartidas de autenticación 2ms
+users-tests-1     |  ✓ src/stride.security.spec.ts > E3 — Elevación de privilegios al cambiar los propios roles 4ms
+users-tests-1     |
+users-tests-1     |  Test Files  1 passed (1)
+users-tests-1     |       Tests  4 passed (4)
+users-tests-1     |    Start at  15:57:49
+users-tests-1     |    Duration  3.14s (transform 313ms, setup 0ms, import 2.79s, tests 41ms, environment 0ms)
+users-tests-1     |
