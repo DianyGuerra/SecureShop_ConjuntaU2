@@ -20,23 +20,21 @@ El arranque unificado ahora publica [el gateway Traefik](../api-gateway/README.m
 ## Arranque unificado desde la raíz de SecureShop
 
 1. Abre Docker Desktop. Si ya tienes un `.env`, conserva sus valores y agrega `ORDERS_IDENTITY_KEY` y `ORDERS_DB_RUNTIME_PASSWORD` si faltan. En una copia nueva, usa [`.env.compose.example`](../.env.compose.example) y completa las variables vacías. Usa valores aleatorios y distintos. Puedes generar cada valor con `openssl rand -hex 32`. Conserva `ORDERS_DB_PASSWORD` para el propietario del esquema, especialmente si reutilizas un volumen de Órdenes.
-2. Desde PowerShell con OpenSSL en el PATH, ejecuta `./order-service/New-ComposeTls.ps1` una vez. Genera certificados para los nombres internos `users` y `products` y para `localhost` y `127.0.0.1`. Los archivos se guardan en `.tls/`, excluido de Git. Mantén las claves privadas accesibles solo para el operador y el servicio correspondiente. Si usas certificados propios, deben incluir los mismos nombres y usar la CA que montará Compose.
+2. Desde PowerShell con OpenSSL en el PATH, ejecuta `./order-service/New-ComposeTls.ps1`. Genera certificados para `users`, `products`, `orders` y `gateway`, con alias para `localhost` y `127.0.0.1`. Los archivos se guardan en `.tls/`, excluido de Git. Si ya tienes certificados, sigue los [pasos de actualización](../api-gateway/README.md#actualizar-los-certificados).
 3. Ejecuta `docker compose up -d --build --wait` desde la raíz. El trabajo `orders-init` prepara PostgreSQL con la cuenta de migración y configura el rol limitado `order_runtime` antes de iniciar Órdenes. También funciona sobre volúmenes del Compose anterior con sus tablas y datos existentes.
-4. Abre [Swagger de Órdenes](http://127.0.0.1:8001/docs). Desde allí puedes ejecutar el flujo completo descrito a continuación.
+4. Abre [el Swagger unificado](https://127.0.0.1:8088/docs/) y selecciona **Órdenes**. Desde allí puedes ejecutar el flujo completo descrito a continuación.
 
 Los volúmenes predeterminados del Compose unificado son independientes de los Compose originales. Si quieres apuntar a volúmenes existentes, identifica primero sus nombres y confirma que contienen los esquemas y credenciales correspondientes. Configura `USERS_VOLUME` y `PRODUCTS_VOLUME` en el `.env` raíz y usa `ENABLE_PRODUCT_SEED=false` para reutilizar el catálogo. Detén antes los contenedores que monten esos mismos volúmenes. La inicialización mantiene contraseñas y roles de cuentas existentes.
 
-El Compose publica las APIs en `127.0.0.1`. Las llamadas internas a Usuarios y Productos usan HTTPS con verificación de la CA y del nombre del servicio. Usuarios contabiliza por IP del cliente las consultas de identidad reenviadas por Órdenes y Productos, y los inicios de sesión reenviados por Órdenes. Cada integración usa una clave exclusiva y obtiene la IP de la conexión de entrada. Si actualizas un `.env` existente, agrega `PRODUCTS_IDENTITY_KEY` con un valor aleatorio distinto de las claves de Órdenes e inventario.
+El Compose publica Traefik en `127.0.0.1`. Las llamadas de Traefik a Órdenes y de Órdenes a Usuarios y Productos usan HTTPS con verificación de la CA y del nombre del servicio. Usuarios contabiliza por IP del cliente las consultas de identidad reenviadas por Órdenes y Productos, y los inicios de sesión reenviados por Órdenes. Cada integración usa una clave exclusiva y obtiene la IP de la conexión de entrada. Si actualizas un `.env` existente, agrega `PRODUCTS_IDENTITY_KEY` con un valor aleatorio distinto de las claves de Órdenes e inventario.
 
 | Swagger | URL local |
 | --- | --- |
 | Usuarios | [https://127.0.0.1:3001/docs](https://127.0.0.1:3001/docs) |
 | Productos | [https://127.0.0.1:8000/docs](https://127.0.0.1:8000/docs) |
-| Órdenes | [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs) |
+| Órdenes | [https://127.0.0.1:8001/docs](https://127.0.0.1:8001/docs) |
 
 Si el navegador avisa que la CA local es desconocida, agrega `.tls/ca.crt` al almacén de autoridades raíz de confianza de tu usuario. Para comprobar HTTPS desde la terminal puedes pasar esa CA a `curl.exe --cacert .tls/ca.crt https://127.0.0.1:3001/docs`. Usuarios sigue en `NODE_ENV=production` y el Compose local activa su documentación con `SWAGGER_ENABLED`. Puedes cambiar los puertos del host mediante `USERS_HTTPS_PORT` y `PRODUCTS_HTTPS_PORT` en el `.env` raíz.
-
-Si migras desde certificados que solo cubren los nombres internos, genera un nuevo juego en otro directorio mediante `-OutputDirectory`, conserva un respaldo del anterior y reemplaza los cinco archivos de `.tls/` juntos. Recrea los tres servicios para que todos carguen la nueva CA. Si el navegador ya confiaba en la CA anterior, agrega la nueva CA local.
 
 La separación de roles se aplica a la cuenta autenticada. En la demostración el administrador registra cuentas con una contraseña inicial. Si también conoce las credenciales de una cuenta de cliente distinta, esa sesión se identifica como cliente. Un alta para producción requiere que el titular establezca su contraseña mediante un canal verificado. Los precios de Órdenes siempre provienen del catálogo, con cualquier cuenta.
 
@@ -95,6 +93,8 @@ La seed crea o reutiliza al comprador `secure-shop-demo-orders`, verifica su rol
 Si repites el comando con la misma contraseña del comprador, devuelve los mismos UUID. Si ya decidiste una orden, muestra su estado actual y conserva la decisión. Si una ejecución se interrumpe antes de completar el par, al repetirla solo se crea la orden pendiente de sembrar. La seed se ejecuta de forma explícita y la aprobación sigue siendo el paso que descuenta stock.
 
 ## Verificación
+
+Órdenes devuelve `X-Request-Id` en las respuestas y reenvía ese valor a Usuarios y Productos. En el historial de una orden, `request_id` identifica la solicitud que registró cada evento. Los eventos anteriores a la migración pueden mostrar `null`. Al actualizar Compose, ejecuta el trabajo `orders-init` con la imagen nueva antes de iniciar Órdenes.
 
 La matriz [STRIDE](../STRIDE_ORDER_SERVICE.md) relaciona cada control con su CWE y con la evidencia esperada. La [prueba en vivo](tests/verify_live.py) usa las tres APIs y crea cuentas, órdenes y movimientos de inventario. Ejecútala solo contra un Compose de demostración desechable. Establece `VERIFY_DISPOSABLE_STACK=1`, `BOOTSTRAP_ADMIN_PASSWORD` y `BOOTSTRAP_REVIEWER_PASSWORD` en la terminal y ejecuta `python order-service/tests/verify_live.py`. Usa `ORDERS_TEST_URL` si elegiste otro puerto.
 

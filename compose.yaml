@@ -121,8 +121,8 @@ services:
 
   orders:
     build: ./order-service
-    command: [python, -m, uvicorn, "app.main:create_app", --factory, --host, "0.0.0.0", --port, "8001", --proxy-headers, --forwarded-allow-ips, "${GATEWAY_IP:-172.30.98.10}"]
-    secrets: [internal_ca]
+    command: [python, -m, uvicorn, "app.main:create_app", --factory, --host, "0.0.0.0", --port, "8001", --ssl-certfile, /run/secrets/orders_tls_cert, --ssl-keyfile, /run/secrets/orders_tls_key, --proxy-headers, --forwarded-allow-ips, "${GATEWAY_IP:-172.30.98.10}"]
+    secrets: [internal_ca, orders_tls_cert, orders_tls_key]
     environment:
       DB_HOST: orders-db
       DB_PORT: "5432"
@@ -143,7 +143,7 @@ services:
       products:
         condition: service_healthy
     healthcheck:
-      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      test: [CMD, python, -c, "import ssl, urllib.request; urllib.request.urlopen('https://orders:8001/health', context=ssl.create_default_context(cafile='/run/secrets/internal_ca'), timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 15
@@ -151,7 +151,7 @@ services:
   gateway:
     build: ./api-gateway
     ports: ['127.0.0.1:${GATEWAY_PORT:-8088}:8088']
-    secrets: [internal_ca, users_tls_cert, users_tls_key]
+    secrets: [internal_ca, gateway_tls_cert, gateway_tls_key]
     networks:
       default:
         ipv4_address: ${GATEWAY_IP:-172.30.98.10}
@@ -185,6 +185,14 @@ secrets:
     file: ./.tls/products.crt
   products_tls_key:
     file: ./.tls/products.key
+  orders_tls_cert:
+    file: ./.tls/orders.crt
+  orders_tls_key:
+    file: ./.tls/orders.key
+  gateway_tls_cert:
+    file: ./.tls/gateway.crt
+  gateway_tls_key:
+    file: ./.tls/gateway.key
 
 volumes:
   users-data:

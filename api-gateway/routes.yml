@@ -2,8 +2,8 @@ tls:
   stores:
     default:
       defaultCertificate:
-        certFile: /run/secrets/users_tls_cert
-        keyFile: /run/secrets/users_tls_key
+        certFile: /run/secrets/gateway_tls_cert
+        keyFile: /run/secrets/gateway_tls_key
   options:
     default:
       minVersion: VersionTLS12
@@ -106,7 +106,9 @@ http:
       forwardingTimeouts:
         dialTimeout: 3s
         responseHeaderTimeout: 20s
-    orders-http:
+    orders-tls:
+      serverName: orders
+      rootCAs: [/run/secrets/internal_ca]
       forwardingTimeouts:
         dialTimeout: 3s
         responseHeaderTimeout: 20s
@@ -123,6 +125,6 @@ http:
           - url: https://products:8000
     orders:
       loadBalancer:
-        serversTransport: orders-http
+        serversTransport: orders-tls
         servers:
-          - url: http://orders:8001
+          - url: https://orders:8001
