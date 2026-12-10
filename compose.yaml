@@ -1,0 +1,169 @@
+name: secureshop
+
+x-users-env: &users-env
+  NODE_ENV: production
+  PORT: "3001"
+  DB_HOST: users-db
+  DB_PORT: "5432"
+  DB_USERNAME: user_app
+  DB_PASSWORD: ${USERS_DB_PASSWORD:?Configura USERS_DB_PASSWORD}
+  DB_DATABASE: user_db
+  DB_SYNCHRONIZE: "false"
+  JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET}
+
+x-pg-health: &pg-health
+  test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+  interval: 5s
+  timeout: 3s
+  retries: 15
+
+services:
+  users-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: user_app
+      POSTGRES_PASSWORD: ${USERS_DB_PASSWORD:?Configura USERS_DB_PASSWORD}
+      POSTGRES_DB: user_db
+    healthcheck: *pg-health
+    volumes: [users-data:/var/lib/postgresql]
+
+  products-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: product_user
+      POSTGRES_PASSWORD: ${PRODUCTS_DB_PASSWORD:?Configura PRODUCTS_DB_PASSWORD}
+      POSTGRES_DB: product_db
+    healthcheck: *pg-health
+    volumes: [products-data:/var/lib/postgresql/data]
+
+  orders-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: order_app
+      POSTGRES_PASSWORD: ${ORDERS_DB_PASSWORD:?Configura ORDERS_DB_PASSWORD}
+      POSTGRES_DB: order_db
+    healthcheck: *pg-health
+    volumes: [orders-data:/var/lib/postgresql/data]
+
+  users-init:
+    build: ./ms-users-nestjs
+    image: secureshop-users:local
+    environment:
+      <<: *users-env
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Configura BOOTSTRAP_ADMIN_PASSWORD}
+      BOOTSTRAP_REVIEWER_PASSWORD: ${BOOTSTRAP_REVIEWER_PASSWORD:?Configura BOOTSTRAP_REVIEWER_PASSWORD}
+    depends_on:
+      users-db:
+        condition: service_healthy
+    command: [node, dist/database/bootstrap-orders.js]
+
+  users:
+    image: secureshop-users:local
+    build: ./ms-users-nestjs
+    environment:
+      <<: *users-env
+      TLS_CERT_FILE: /run/secrets/users_tls_cert
+      TLS_KEY_FILE: /run/secrets/users_tls_key
+      NODE_EXTRA_CA_CERTS: /run/secrets/internal_ca
+      ORDERS_IDENTITY_KEY: ${ORDERS_IDENTITY_KEY:?Configura ORDERS_IDENTITY_KEY}
+      PRODUCTS_IDENTITY_KEY: ${PRODUCTS_IDENTITY_KEY:?Configura PRODUCTS_IDENTITY_KEY}
+      SWAGGER_ENABLED: "${USERS_SWAGGER_ENABLED:-true}"
+    secrets: [internal_ca, users_tls_cert, users_tls_key]
+    ports: ['127.0.0.1:${USERS_HTTPS_PORT:-3001}:3001']
+    depends_on:
+      users-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, node, -e, "fetch('https://users:3001/api/v1/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  products:
+    build: ./product-service
+    command: [python, -m, uvicorn, "app.main:app", --host, "0.0.0.0", --port, "8000", --no-proxy-headers, --ssl-certfile, /run/secrets/products_tls_cert, --ssl-keyfile, /run/secrets/products_tls_key]
+    secrets: [internal_ca, products_tls_cert, products_tls_key]
+    ports: ['127.0.0.1:${PRODUCTS_HTTPS_PORT:-8000}:8000']
+    environment:
+      DB_HOST: products-db
+      DB_PORT: "5432"
+      DB_NAME: product_db
+      DB_USER: product_user
+      DB_PASSWORD: ${PRODUCTS_DB_PASSWORD:?Configura PRODUCTS_DB_PASSWORD}
+      USER_SERVICE_URL: https://users:3001
+      USER_SERVICE_CA_FILE: /run/secrets/internal_ca
+      PRODUCTS_IDENTITY_KEY: ${PRODUCTS_IDENTITY_KEY:?Configura PRODUCTS_IDENTITY_KEY}
+      ORDER_SERVICE_KEY: ${ORDER_SERVICE_KEY:?Configura ORDER_SERVICE_KEY}
+      ENABLE_SEED: ${ENABLE_PRODUCT_SEED:-true}
+    depends_on:
+      products-db:
+        condition: service_healthy
+      users:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import ssl, urllib.request; urllib.request.urlopen('https://products:8000/health', timeout=2, context=ssl.create_default_context(cafile='/run/secrets/internal_ca'))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  orders-init:
+    build: ./order-service
+    environment:
+      DB_HOST: orders-db
+      DB_PORT: "5432"
+      DB_NAME: order_db
+      ORDERS_DB_OWNER_PASSWORD: ${ORDERS_DB_PASSWORD:?Configura ORDERS_DB_PASSWORD}
+      ORDERS_DB_RUNTIME_PASSWORD: ${ORDERS_DB_RUNTIME_PASSWORD:?Configura ORDERS_DB_RUNTIME_PASSWORD}
+    depends_on:
+      orders-db:
+        condition: service_healthy
+    command: [python, -m, app.db.init_db]
+
+  orders:
+    build: ./order-service
+    secrets: [internal_ca]
+    environment:
+      DB_HOST: orders-db
+      DB_PORT: "5432"
+      DB_NAME: order_db
+      DB_USER: order_runtime
+      DB_PASSWORD: ${ORDERS_DB_RUNTIME_PASSWORD:?Configura ORDERS_DB_RUNTIME_PASSWORD}
+      USER_SERVICE_URL: https://users:3001
+      PRODUCT_SERVICE_URL: https://products:8000
+      UPSTREAM_CA_FILE: /run/secrets/internal_ca
+      ORDERS_IDENTITY_KEY: ${ORDERS_IDENTITY_KEY:?Configura ORDERS_IDENTITY_KEY}
+      ORDER_SERVICE_KEY: ${ORDER_SERVICE_KEY:?Configura ORDER_SERVICE_KEY}
+      COMPANY_NAME: ${COMPANY_NAME:-SecureShop Demo}
+      COMPANY_TAX_ID: ${COMPANY_TAX_ID:-DEMO-001}
+      COMPANY_ADDRESS: ${COMPANY_ADDRESS:-Quito, Ecuador}
+    ports: ['127.0.0.1:${ORDERS_HTTP_PORT:-8001}:8001']
+    depends_on:
+      orders-init:
+        condition: service_completed_successfully
+      products:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+secrets:
+  internal_ca:
+    file: ./.tls/ca.crt
+  users_tls_cert:
+    file: ./.tls/users.crt
+  users_tls_key:
+    file: ./.tls/users.key
+  products_tls_cert:
+    file: ./.tls/products.crt
+  products_tls_key:
+    file: ./.tls/products.key
+
+volumes:
+  users-data:
+    name: ${USERS_VOLUME:-secureshop-users-data}
+  products-data:
+    name: ${PRODUCTS_VOLUME:-secureshop-products-data}
+  orders-data:
+    name: ${ORDERS_VOLUME:-secureshop-orders-data}
