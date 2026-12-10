@@ -1,0 +1,40 @@
+Comprobación actual del README — 10 de diciembre de 2026
+
+Preparación:
+- Copia de los archivos versionados sin .env ni certificados originales.
+- Variables vacías de .env.example completadas con valores generados diferentes.
+- Puerto 18089, red 172.30.99.0/24 y volúmenes secureshop-readmecheck-*.
+- Los datos y certificados del entorno habitual no fueron sustituidos.
+
+Certificados:
+- Generador Windows ejecutado con Windows PowerShell 5.1 y OpenSSL de Git.
+- Se corrigió la codificación UTF-8 con BOM del .ps1; la ejecución terminó con código 0.
+- Nueve archivos: ca.crt y pares users, products, orders, gateway.
+- OpenSSL verificó CA, nombre interno, localhost y 127.0.0.1 de cada par.
+- Generador Linux ejecutado en un contenedor temporal: salida 0 y los nueve archivos.
+
+Arranque:
+docker compose --project-directory .tls-readme-check/project -f .tls-readme-check/project/compose.yaml -p secureshop-readmecheck up -d --build --wait
+Salida 0.
+Las tres bases, las tres APIs y Traefik quedaron healthy.
+
+Verificación HTTP con Python 3.14 y CA nueva:
+verify_local_swagger.py: salida 0.
+Tres esquemas OpenAPI y selector Swagger disponibles.
+JWT obligatorio, rutas internas bloqueadas, salud, redirección y límite de cuerpo comprobados.
+verify_live.py: salida 0.
+Alta, roles, validaciones, acceso, auditoría, stock, rechazo y revocación aprobados.
+
+Seed de Órdenes:
+Dos ejecuciones: salida 0 en ambas; mismos dos UUID y estados PENDING.
+
+PostgreSQL:
+verify_postgres_integrity.py: 13 comprobaciones aprobadas, PostgreSQL 16.16.
+Estado anterior preservado tras rechazos y reversión completa comprobada desde otra conexión.
+
+STRIDE:
+18 pruebas unitarias aprobadas; tres contenedores de pruebas con código 0.
+
+Alcance:
+Docker Desktop en Windows; generación PowerShell y generación Linux en contenedor.
+No equivale a certificar toda distribución Linux ni reemplaza la importación manual de la CA en el navegador.

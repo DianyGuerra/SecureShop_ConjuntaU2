@@ -65,7 +65,7 @@ Archivos: [Órdenes](order-service/tests/test_stride.py), [Productos](product-se
 
 ## Resultado registrado
 
-El 10 de diciembre de 2026 pasaron los 18 casos. También pasó la comprobación `tsc --noEmit` de Usuarios y la suite completa de Órdenes: 19 pruebas, incluidas las 11 nuevas. [Salida de la suite STRIDE](evidencias/stride-unitarias.txt). La regresión de Órdenes emitió una advertencia de deprecación del adaptador TestClient de Starlette; no hubo errores.
+La ejecución actual aprobó los 18 casos: 11 de Órdenes, 3 de Productos y 4 de Usuarios. Los tres contenedores finalizaron con código cero. [Salida de la suite STRIDE](evidencias/stride-unitarias.txt) · [Resultados actuales de reproducción e integración](RESULTADOS_VERIFICACION.md).
 
 ## Límites de las pruebas unitarias
 
