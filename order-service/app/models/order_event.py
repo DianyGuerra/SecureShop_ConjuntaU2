@@ -17,4 +17,5 @@ class OrderEvent(Base):
     action: Mapped[str] = mapped_column(String(30))
     previous_status: Mapped[str | None] = mapped_column(String(12))
     status: Mapped[str] = mapped_column(String(12))
+    request_id: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

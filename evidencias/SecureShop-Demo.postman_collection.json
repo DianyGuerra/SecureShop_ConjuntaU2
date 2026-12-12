@@ -1,0 +1,759 @@
+{
+  "info": {
+    "name": "SecureShop · Demo para la evaluación",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "## Ejecutar la demo\n\n1. Levanta el gateway local de SecureShop y prepara un comprador de demostración con perfil de facturación. La colección usa `shop-admin` y `secure-shop-demo-orders` de forma predeterminada.\n2. Crea un entorno local de Postman. Configura `admin_password` y `buyer_password` como secretos del entorno. Agrega `demo_permitir_escrituras=SI` solo cuando uses una base desechable. Ajusta `buyer_identifier` o `base_url` si corresponde.\n3. Configura Postman para que confíe en la CA local `.tls/ca.crt`. Abre **Run collection** y ejecuta las 14 solicitudes en orden. La sesión y los UUID obtenidos se guardan en variables de ejecución. El pedido válido crea una orden PENDING.\n4. Guarda el resultado del Runner. La secuencia compara la lista visible del comprador y el stock tras cada rechazo.\n\n## Evidencia de PostgreSQL\n\nPara comprobar directamente cada rechazo en el entorno desechable, toma un conteo de órdenes y el stock del producto inmediatamente antes y después de la solicitud 09 (ADMIN) y de la 12 (cantidad cero). Para ejecutar individualmente esas solicitudes con **Send**, configura `product_id` y el token local secreto correspondiente (`admin_token` o `buyer_token`) en el entorno. Los tokens de **Run collection** son locales a esa ejecución. Usa el UUID mostrado por la solicitud 07.\n\nConsulta en la base de Órdenes: `SELECT count(*) AS ordenes FROM orders;`\n\nConsulta en la base de Productos: `SELECT id, stock FROM products WHERE id = 'UUID_DEL_PRODUCTO'::uuid;`\n\nLos dos valores deben coincidir antes y después de cada rechazo. El total de órdenes evita depender solo de la lista visible al comprador. Para restricciones y reversión, usa la suite de PostgreSQL que ya está publicada.\n"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://127.0.0.1:8088"
+    },
+    {
+      "key": "admin_identifier",
+      "value": "shop-admin"
+    },
+    {
+      "key": "buyer_identifier",
+      "value": "secure-shop-demo-orders"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const base = pm.variables.get(\"base_url\");",
+          "const localHttps = /^https:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/;",
+          "const allowed = localHttps.test(base) && pm.environment.get(\"demo_permitir_escrituras\") === \"SI\";",
+          "if (!allowed) {",
+          "  pm.execution.setNextRequest(null);",
+          "  pm.execution.skipRequest();",
+          "  throw new Error(\"Usa HTTPS local y habilita demo_permitir_escrituras=SI solo en el entorno de demostración.\");",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Iniciar sesión como administrador",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{base_url}}/api/v1/session",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const password = pm.environment.get(\"admin_password\");",
+              "if (!password) {",
+              "  pm.execution.setNextRequest(null);",
+              "  pm.execution.skipRequest();",
+              "  throw new Error(\"Completa admin_password en el entorno local de Postman.\");",
+              "}",
+              "pm.request.body.update({mode: 'raw', raw: JSON.stringify({",
+              "  identifier: pm.variables.get(\"admin_identifier\"),",
+              "  password: password",
+              "})});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Sesión iniciada y token guardado para esta ejecución\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.variables.set(\"admin_token\", body.accessToken);",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · Confirmar rol ADMIN",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/session"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"El token pertenece a un ADMIN\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().roles).to.include(\"ADMIN\");",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · Iniciar sesión como comprador",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{base_url}}/api/v1/session",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const password = pm.environment.get(\"buyer_password\");",
+              "if (!password) {",
+              "  pm.execution.setNextRequest(null);",
+              "  pm.execution.skipRequest();",
+              "  throw new Error(\"Completa buyer_password en el entorno local de Postman.\");",
+              "}",
+              "pm.request.body.update({mode: 'raw', raw: JSON.stringify({",
+              "  identifier: pm.variables.get(\"buyer_identifier\"),",
+              "  password: password",
+              "})});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Sesión iniciada y token guardado para esta ejecución\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.variables.set(\"buyer_token\", body.accessToken);",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 · Confirmar rol CLIENTE y guardar su identificador",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/session"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"El comprador autorizado tiene el rol CLIENTE\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    const customer = pm.response.json();",
+              "    pm.expect(customer.roles).to.include(\"CLIENTE\");",
+              "    pm.expect(customer.roles).not.to.include(\"ADMIN\");",
+              "    pm.expect(customer.roles).not.to.include(\"RECAUDADOR\");",
+              "    pm.expect(customer.userId).to.be.a(\"string\").and.not.empty;",
+              "    pm.variables.set(\"buyer_id\", customer.userId);",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 · Verificar perfil de facturación",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/customers/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"El comprador tiene perfil de facturación\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().name).to.be.a(\"string\").and.not.empty;",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 · Seleccionar producto con stock",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/catalog?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Existe un producto con stock y se toma su precio del catálogo\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    const product = pm.response.json().find(item => item.stock >= 1);",
+              "    pm.expect(product, \"producto con al menos una unidad\").to.exist;",
+              "    pm.variables.set(\"product_id\", product.productId);",
+              "    pm.variables.set(\"stock_initial\", product.stock);",
+              "    pm.variables.set(\"unit_price\", product.unitPrice);",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 · Crear pedido válido como comprador",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    {\n      \"productId\": \"{{product_id}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201, pedido pendiente, comprador y precio correctos\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(201);",
+              "    const cents = value => {",
+              "      const text = String(value);",
+              "      pm.expect(text).to.match(/^\\d+(\\.\\d{1,2})?$/);",
+              "      const [whole, fraction = \"\"] = text.split(\".\");",
+              "      return Number(whole) * 100 + Number(fraction.padEnd(2, \"0\"));",
+              "    };",
+              "    const order = pm.response.json();",
+              "    pm.expect(order.id).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(order.status).to.eql(\"PENDING\");",
+              "    pm.expect(order.user_id).to.eql(pm.variables.get(\"buyer_id\"));",
+              "    pm.expect(order.items).to.have.lengthOf(1);",
+              "    const line = order.items[0];",
+              "    pm.expect(line.product_id).to.eql(pm.variables.get(\"product_id\"));",
+              "    pm.expect(line.quantity).to.eql(1);",
+              "    const price = cents(pm.variables.get(\"unit_price\"));",
+              "    pm.expect(cents(line.unit_price)).to.eql(price);",
+              "    pm.expect(cents(line.subtotal)).to.eql(price);",
+              "    pm.expect(cents(order.total)).to.eql(price);",
+              "    pm.variables.set(\"order_id\", order.id);",
+              "    console.info(\"Orden de prueba:\", order.id, \"Producto:\", line.product_id, \"Stock de referencia:\", pm.variables.get(\"stock_initial\"));",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 · Registrar lista de órdenes tras la creación válida",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/orders?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"La orden válida figura en la lista del comprador\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    const ids = pm.response.json().map(order => order.id).sort();",
+              "    pm.expect(ids).to.include(pm.variables.get(\"order_id\"));",
+              "    pm.variables.set(\"orders_baseline\", JSON.stringify(ids));",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 · Rechazar pedido de administrador",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    {\n      \"productId\": \"{{product_id}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403 para ADMIN con un pedido cuyos datos son válidos\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(403);",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 · Verificar pedidos del comprador después del 403",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/orders?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"La lista visible del comprador se conserva después del 403\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    const ids = pm.response.json().map(order => order.id).sort();",
+              "    pm.expect(ids).to.eql(JSON.parse(pm.variables.get(\"orders_baseline\")));",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 · Verificar stock después del 403",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/catalog?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"El catálogo conserva el stock después del 403\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    const product = pm.response.json().find(item => item.productId === pm.variables.get(\"product_id\"));",
+              "    pm.expect(product, \"el producto sigue en el catálogo\").to.exist;",
+              "    pm.expect(product.stock).to.eql(Number(pm.variables.get(\"stock_initial\")));",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 · Rechazar pedido con cantidad cero",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    {\n      \"productId\": \"{{product_id}}\",\n      \"quantity\": 0\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"422 para un pedido con cantidad cero\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(422);",
+              "    const errors = pm.response.json().detail;",
+              "    pm.expect(Array.isArray(errors) && errors.some(error => {",
+              "      const location = error.field || (Array.isArray(error.loc) ? error.loc.join(\".\") : \"\");",
+              "      return location.endsWith(\"quantity\");",
+              "    })).to.eql(true);",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 · Verificar pedidos del comprador después del 422",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/orders?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"La lista visible del comprador se conserva después del 422\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    const ids = pm.response.json().map(order => order.id).sort();",
+              "    pm.expect(ids).to.eql(JSON.parse(pm.variables.get(\"orders_baseline\")));",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 · Verificar stock después del 422",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/catalog?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"El catálogo conserva el stock después del 422\", function () {",
+              "  try {",
+              "    pm.response.to.have.status(200);",
+              "    const product = pm.response.json().find(item => item.productId === pm.variables.get(\"product_id\"));",
+              "    pm.expect(product, \"el producto sigue en el catálogo\").to.exist;",
+              "    pm.expect(product.stock).to.eql(Number(pm.variables.get(\"stock_initial\")));",
+              "  } catch (error) {",
+              "    pm.execution.setNextRequest(null);",
+              "    throw error;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

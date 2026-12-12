@@ -11,12 +11,16 @@ from uuid import uuid4
 
 
 BASE = os.getenv("ORDERS_TEST_URL", f"https://127.0.0.1:{os.getenv('GATEWAY_PORT', '8088')}")
-TLS = ssl.create_default_context(cafile=Path(__file__).resolve().parents[2] / ".tls" / "ca.crt")
+TLS = ssl.create_default_context(
+    cafile=os.getenv("VERIFY_CA_FILE") or Path(__file__).resolve().parents[2] / ".tls" / "ca.crt"
+)
 prefix = uuid4().hex[:9]
 
 
-def call(method, path, status, token=None, payload=None):
+def call(method, path, status, token=None, payload=None, request_id=None):
     headers = {"Accept": "application/json"}
+    if request_id:
+        headers["X-Request-Id"] = request_id
     if token:
         headers["Authorization"] = f"Bearer {token}"
     if payload is not None:
@@ -32,11 +36,27 @@ def call(method, path, status, token=None, payload=None):
         body = response.read()
         if response.status != status:
             raise AssertionError(f"{method} {path}: HTTP {response.status}, expected {status}")
+        if request_id and response.headers.get("X-Request-Id") != request_id:
+            raise AssertionError("El identificador de solicitud no coincide en la respuesta")
         return json.loads(body) if body else None
 
 
 def login(username, password):
     return call("POST", "/session", 200, payload={"identifier": username, "password": password})["accessToken"]
+
+
+def order_count():
+    import psycopg
+
+    with psycopg.connect(
+        host=os.environ["DB_HOST"],
+        port=int(os.environ["DB_PORT"]),
+        dbname=os.environ["DB_NAME"],
+        user=os.environ["DB_USER"],
+        password=os.environ["DB_PASSWORD"],
+        connect_timeout=5,
+    ) as connection:
+        return connection.execute("SELECT count(*) FROM orders").fetchone()[0]
 
 
 def register(admin, suffix):
@@ -48,6 +68,8 @@ def register(admin, suffix):
         "fechaNacimiento": "1998-04-01", "username": username, "email": f"{username}@example.test",
         "telefono": "0" + digits, "password": password,
     })
+    assert set(user) == {"id", "username"}
+    assert user["username"] == username
     call("PUT", f"/admin/users/{user['id']}/customer-role", 204, admin)
     return login(username, password)
 
@@ -67,6 +89,8 @@ def main():
         assert "post" in paths["/api/v1/orders/{order_id}/approve"]
     admin = login("shop-admin", os.environ["BOOTSTRAP_ADMIN_PASSWORD"])
     reviewer = login("shop-recaudador", os.environ["BOOTSTRAP_REVIEWER_PASSWORD"])
+    admin_id = call("GET", "/session", 200, admin)["userId"]
+    call("PUT", f"/admin/users/{admin_id}/customer-role", 403, admin)
     buyer, stranger = register(admin, "buyer"), register(admin, "stranger")
     product = next(product for product in call("GET", "/catalog", 200, buyer) if product["stock"] >= 2)
     product_id = product["productId"]
@@ -80,10 +104,21 @@ def main():
     call("POST", "/orders", 422, buyer, {"items": [{**line, "price": 0}]})
     call("POST", "/orders", 422, buyer, {"items": [{**line, "quantity": 0}]})
     call("POST", "/orders", 422, buyer, {"items": [line, line]})
+    before_invalid_product = call("GET", "/orders?limit=100", 200, buyer)
+    before_count = order_count() if os.getenv("VERIFY_DB_STATE") == "1" else None
     call("POST", "/orders", 409, buyer, {"items": [{**line, "productId": str(uuid4())}]})
+    after_invalid_product = call("GET", "/orders?limit=100", 200, buyer)
+    assert after_invalid_product == before_invalid_product
+    if before_count is not None:
+        assert order_count() == before_count
+        print("Producto inexistente: 409 y conteo de PostgreSQL sin cambios.")
     call("POST", "/orders", 409, buyer, {"items": [{**line, "quantity": product['stock'] + 1}]})
-    order = call("POST", "/orders", 201, buyer, payload)
+    request_id = f"verify-create-{uuid4().hex}"
+    order = call("POST", "/orders", 201, buyer, payload, request_id=request_id)
     order_path = f"/orders/{order['id']}"
+    created_events = call("GET", f"{order_path}/events", 200, buyer)
+    assert created_events[0]["action"] == "CREATED"
+    assert created_events[0]["request_id"] == request_id
     assert Decimal(order["total"]) == Decimal(product["unitPrice"])
     assert order["company_name"] and order["customer_name"] == "Cliente Prueba"
     call("GET", order_path, 404, stranger)
@@ -101,7 +136,7 @@ def main():
     assert updated["stock"] == product["stock"] - 1
     call("DELETE", "/session", 204, buyer)
     call("POST", "/orders", 401, buyer, payload)
-    print("Flujo aprobado: alta, roles, validaciones, acceso, auditoría, stock, rechazo y revocación.")
+    print("Flujo aprobado: alta sin credenciales, autoasignación denegada, validaciones, acceso, correlación, auditoría, stock, rechazo y revocación.")
 
 
 if __name__ == "__main__":

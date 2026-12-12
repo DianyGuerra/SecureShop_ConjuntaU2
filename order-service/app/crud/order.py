@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.middleware.request_id import request_id
 from app.models.order import Order
 from app.models.order_event import OrderEvent
 
@@ -47,4 +48,4 @@ def list_events(db: Session, order_id: UUID, owner_id: UUID | None) -> list[Orde
 
 def add_event(db: Session, order: Order, actor_id: UUID, action: str, previous: str | None = None) -> None:
     db.add(OrderEvent(order_id=order.id, actor_id=actor_id, action=action,
-                      previous_status=previous, status=order.status))
+                      previous_status=previous, status=order.status, request_id=request_id.get()))

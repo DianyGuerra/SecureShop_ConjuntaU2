@@ -32,7 +32,7 @@ La instancia de prueba usó puerto 18089 y red/volúmenes propios para no interf
 
 Después de cada rechazo se comprobó el estado anterior. No quedaron filas sintéticas. [Script](order-service/tests/verify_postgres_integrity.py) · [Salida](evidencias/postgres-integridad.txt)
 
-Para repetir, prepara un Compose desechable siguiendo el [plan](PLAN_PRUEBAS_SEGURIDAD.md#preparar-swagger-y-el-entorno-de-demostración). Desde su misma terminal, con `$compose` apuntando a esa instancia:
+Para repetir, prepara un Compose desechable siguiendo el [plan](docs/PLAN_PRUEBAS_SEGURIDAD.md#preparar-swagger-y-el-entorno-de-demostración). Desde su misma terminal, con `$compose` apuntando a esa instancia:
 
 ```powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new()
@@ -59,4 +59,4 @@ Los UUID dependen del comprador de cada base: no deben copiarse como identificad
 
 ## Límites
 
-Las pruebas unitarias sustituyen persistencia/transporte y no reemplazan las comprobaciones reales de TLS o PostgreSQL. La auditoría actual relaciona eventos por UUID de orden; la correlación por solicitud sigue pendiente. La confianza de la CA en el navegador debe configurarla el usuario. Esta verificación no incluye una ejecución de Postman; no se atribuyen aquí resultados a una colección no ejecutada.
+Las pruebas unitarias sustituyen persistencia/transporte y no reemplazan las comprobaciones reales de TLS o PostgreSQL. Órdenes propaga el identificador de solicitud y lo guarda en sus eventos; las pruebas de [correlación](order-service/tests/test_orders.py) verifican la propagación con dependencias simuladas. La confianza de la CA en el navegador debe configurarla el usuario. Los resultados de Postman y PostgreSQL se registran en el [informe de evidencias](evidencias/SecureShop-Postman-PostgreSQL.md).

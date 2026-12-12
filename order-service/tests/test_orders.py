@@ -21,6 +21,7 @@ class OrdersTest(TestCase):
         self.fail_after_allocation = False
         self.users_unavailable = False
         self.identity_request = None
+        self.product_request = None
 
     def users(self, request):
         self.identity_request = request
@@ -36,6 +37,7 @@ class OrdersTest(TestCase):
                                         "email": f"{token}@example.test", "roles": roles[token]})
 
     def products(self, request):
+        self.product_request = request
         self.assertEqual(request.headers["x-order-service-key"], "d" * 40)
         if request.url.path.endswith("/quote"):
             return httpx.Response(200, json=[{"productId": self.product, "sku": "TEST",
@@ -76,6 +78,8 @@ class OrdersTest(TestCase):
             self.assertEqual(client.post("/api/v1/orders", headers=self.headers("mixed"), json=payload).status_code, 403)
             self.users_unavailable = True
             self.assertEqual(client.post("/api/v1/orders", headers=self.headers("buyer"), json=payload).status_code, 503)
+            self.users_unavailable = False
+            self.assertEqual(client.get("/api/v1/orders", headers=self.headers("buyer")).json(), [])
 
     def test_lost_allocation_response_recovers_on_retry(self):
         self.fail_after_allocation = True
@@ -161,6 +165,43 @@ class OrdersTest(TestCase):
             self.assertEqual(self.identity_request.url.path, "/api/v1/auth/login")
             self.assertEqual(self.identity_request.headers["x-orders-client-ip"], "192.0.2.10")
             self.assertEqual(self.identity_request.headers["x-orders-identity-key"], "i" * 40)
+
+    def test_request_id_reaches_dependencies_and_order_events(self):
+        with self.client() as client:
+            buyer = self.headers("buyer")
+            profile = {"name": "Cliente prueba", "address": "Quito"}
+            self.assertEqual(client.put("/api/v1/customers/me", headers=buyer, json=profile).status_code, 200)
+            payload = {"items": [{"productId": self.product, "quantity": 2}]}
+            response = client.post("/api/v1/orders", headers={**buyer, "X-Request-Id": "demo.create"}, json=payload)
+            self.assertEqual(response.status_code, 201)
+            self.assertEqual(response.headers["x-request-id"], "demo.create")
+            self.assertEqual(self.identity_request.headers["x-request-id"], "demo.create")
+            self.assertEqual(self.product_request.headers["x-request-id"], "demo.create")
+
+            path = f"/api/v1/orders/{response.json()['id']}"
+            approved = client.post(f"{path}/approve", headers={**self.headers("reviewer"), "X-Request-Id": "demo.approve"})
+            self.assertEqual(approved.status_code, 200)
+            self.assertEqual(approved.headers["x-request-id"], "demo.approve")
+            self.assertEqual(self.identity_request.headers["x-request-id"], "demo.approve")
+            self.assertEqual(self.product_request.headers["x-request-id"], "demo.approve")
+
+            history = client.get(f"{path}/events", headers=buyer)
+            self.assertNotIn(history.headers["x-request-id"], {"demo.create", "demo.approve"})
+            self.assertEqual(
+                [(event["action"], event["request_id"]) for event in history.json()],
+                [("CREATED", "demo.create"), ("APPROVAL_STARTED", "demo.approve"), ("APPROVED", "demo.approve")],
+            )
+
+    def test_request_id_replaces_invalid_and_ambiguous_values(self):
+        with self.client() as client:
+            for values in [[("X-Request-Id", "not valid")],
+                           [("X-Request-Id", "a" * 65)],
+                           [("X-Request-Id", "first"), ("X-Request-Id", "second")]]:
+                response = client.get("/api/v1/session", headers=[("Authorization", "Bearer buyer"), *values])
+                self.assertEqual(response.status_code, 200)
+                received = response.headers["x-request-id"]
+                self.assertRegex(received, r"^[a-f0-9-]{36}$")
+                self.assertEqual(self.identity_request.headers["x-request-id"], received)
 
 
 class BodyLimitsTest(IsolatedAsyncioTestCase):

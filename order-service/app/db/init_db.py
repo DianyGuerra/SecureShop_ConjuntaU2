@@ -14,6 +14,7 @@ def init_db(engine: Engine, runtime_password: str | None = None) -> None:
             connection.exec_driver_sql("SELECT pg_advisory_xact_lock(728454)")
         Base.metadata.create_all(connection)
         if connection.dialect.name == "postgresql":
+            connection.exec_driver_sql("ALTER TABLE order_events ADD COLUMN IF NOT EXISTS request_id VARCHAR(64)")
             connection.exec_driver_sql("""
                 CREATE OR REPLACE FUNCTION reject_order_event_changes() RETURNS trigger
                 LANGUAGE plpgsql AS $$

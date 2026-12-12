@@ -50,4 +50,4 @@ npm run lint
 
 `npm run test:e2e` necesita una base y configuración de prueba disponibles. El Compose de esta carpeta y `example.env.dist` son para desarrollo separado. El seed antiguo `npm run seed` puede restablecer contraseñas y datos de las cuentas de práctica: no lo uses para actualizar un Compose con datos que quieras conservar.
 
-[Integración JWT](../GUIA_INTEGRACION_JWT.md) · [Pruebas STRIDE](../PRUEBAS_STRIDE.md) · [Resultados](../RESULTADOS_VERIFICACION.md)
+[Integración JWT](../docs/GUIA_INTEGRACION_JWT.md) · [Pruebas STRIDE](../PRUEBAS_STRIDE.md) · [Resultados](../RESULTADOS_VERIFICACION.md)

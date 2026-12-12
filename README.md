@@ -260,7 +260,7 @@ Compose arranca las tres bases. `users-init` prepara las cuentas y roles, `order
 
 En [Swagger](https://127.0.0.1:8088/docs/), selecciona Usuarios y ejecuta `POST /api/v1/auth/login` con `identifier: shop-admin` y la contraseña configurada en `BOOTSTRAP_ADMIN_PASSWORD`. Copia `accessToken` en **Authorize**, sin escribir Bearer. Selecciona la API que quieras probar y autoriza también si es necesario.
 
-El administrador registra compradores; un comprador crea órdenes y `shop-recaudador` las decide. El [plan de seguridad](PLAN_PRUEBAS_SEGURIDAD.md) contiene el flujo completo; la [seed de Órdenes](order-service/README.md#seed-de-órdenes-para-la-demo) crea dos pedidos para demostrar ambas decisiones.
+El administrador registra compradores; un comprador crea órdenes y `shop-recaudador` las decide. El [plan de seguridad](docs/PLAN_PRUEBAS_SEGURIDAD.md) contiene el flujo completo; la [seed de Órdenes](order-service/README.md#seed-de-órdenes-para-la-demo) crea dos pedidos para demostrar ambas decisiones.
 
 Consulta [rutas y seguridad del gateway](api-gateway/README.md). `compose.direct.yaml` habilita puertos independientes solo para diagnóstico.
 
@@ -270,12 +270,14 @@ Cada máquina genera su `.env` y certificados. Los cambios actuales deben public
 
 - [Suite unitaria de los 18 casos STRIDE](PRUEBAS_STRIDE.md): `docker compose -f compose.stride.yaml up --build --abort-on-container-failure`. Funciona sin levantar las APIs ni cargar datos.
 
-- [Plan de pruebas de seguridad](PLAN_PRUEBAS_SEGURIDAD.md) con la secuencia manual, cuerpos de ejemplo, estados esperados y consultas de evidencia.
+- [Plan de pruebas de seguridad](docs/PLAN_PRUEBAS_SEGURIDAD.md) con la secuencia manual, cuerpos de ejemplo, estados esperados y consultas de evidencia.
 - [Matriz STRIDE](STRIDE_ORDER_SERVICE.md) y [resultados registrados](RESULTADOS_VERIFICACION.md).
 - `python order-service/tests/verify_local_swagger.py` comprueba la documentación de las tres APIs y el requisito de JWT en sus rutas protegidas.
 - La [seed de Órdenes](order-service/README.md#seed-de-órdenes-para-la-demo) prepara al comprador de prueba y dos órdenes pendientes por la API después de que estén listos Usuarios y Productos. Las mismas dos órdenes se recuperan en cada ejecución.
 - En un Compose desechable, [verify_live.py](order-service/tests/verify_live.py) verifica alta, roles, autorización, inventario, auditoría y revocación.
 - Pruebas locales de desarrollo: `python -m unittest discover -s tests -p test_orders.py` en `order-service`, `python -m pytest tests -q` en `product-service` y `npm test` en `ms-users-nestjs`.
+
+- El flujo [security-tests.yml](.github/workflows/security-tests.yml) ejecuta las 18 pruebas STRIDE y las regresiones de Órdenes en cada push y pull request. Para repetir sus comandos localmente, usa los indicados en [Pruebas STRIDE](PRUEBAS_STRIDE.md).
 
 ## Estado de la entrega
 

@@ -67,4 +67,4 @@ python -m pip install -r requirements-dev.txt
 python -m pytest tests -q
 ```
 
-La suite real exige opt-in y su propia preparación; no está habilitada por defecto. Los Compose locales de esta carpeta y `example.env.dist` sirven para desarrollo separado y no deben confundirse con el Compose raíz. [Integración JWT](../GUIA_INTEGRACION_JWT.md) · [Plan de seguridad](../PLAN_PRUEBAS_SEGURIDAD.md) · [Resultados](../RESULTADOS_VERIFICACION.md)
+La suite real exige opt-in y su propia preparación; no está habilitada por defecto. Los Compose locales de esta carpeta y `example.env.dist` sirven para desarrollo separado y no deben confundirse con el Compose raíz. [Integración JWT](../docs/GUIA_INTEGRACION_JWT.md) · [Plan de seguridad](../docs/PLAN_PRUEBAS_SEGURIDAD.md) · [Resultados](../RESULTADOS_VERIFICACION.md)
